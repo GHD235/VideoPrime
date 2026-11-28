@@ -2164,6 +2164,10 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   la cámara); `applyContentPadding()` lo quita en el mismo fotograma al entrar en pantalla completa (al empezar
   `onFullscreenStateChanged`) y vuelve a poner las barras de antes al salir. Se apaga al bajar/cerrar la página
   (`showSystemUiIfHidden`) y en `onDestroyView`. hide/showSystemUi ya no tocan `setDecorFitsSystemWindows`.
+  Foto con 45972dd: título, botones y panel con "A continuación" no caben en 1280 px (la pausa tocaba el panel; "antes
+  iba bien" porque la caja crecía y lo de abajo quedaba fuera). Como YouTube: con pantalla baja (`screenHeightDp` <480,
+  móvil girado) no se muestra la fila "A continuación" en pantalla completa; tele y tablet la conservan. Banda negra:
+  pendiente del registro con 45972dd para ver si la página sigue 152 px abajo al girar.
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy

@@ -1394,7 +1394,11 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
                 binding.topControls.addOnLayoutChangeListener(panelListener);
             }
         }
-        binding.upNextPanel.setVisibility(upNext.refresh() ? View.VISIBLE : View.GONE);
+        // PulsePlay: on a phone turned sideways (short screen) there is no room for the title,
+        // the round buttons and the "Up next" row together (they touched), so it goes as in
+        // YouTube: title, buttons and the seek bar only. Tablets and TVs keep the row.
+        final boolean room = context.getResources().getConfiguration().screenHeightDp >= 480;
+        binding.upNextPanel.setVisibility(room && upNext.refresh() ? View.VISIBLE : View.GONE);
     }
 
     public void checkLandscape() {
