@@ -2184,6 +2184,12 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   franja negra). Ahora `setHeightThumbnail` fija `player_placeholder` al alto de la página SIEMPRE (no solo en pantalla
   completa; MATCH_PARENT solo en PiP) y al salir de pantalla completa se llama a `setHeightThumbnail()` (antes
   `makeDefaultHeightForVideoPlaceholder`, que lo dejaba crecer otra vez).
+  Vídeo + registro con 5e607ac: "casi lo tenemos", solo queda la franja de arriba en la animación del giro. El registro
+  sigue dando la página 152 px abajo ~330 ms tras girar (`pinned y=-152`, `arm … 383 152 …`) y en el vídeo la franja
+  enseña la barra de la app ("PulsePlay", lupa, ajustes) → apunta a la hoja desplazada, no al relleno del contenido.
+  Diagnóstico (no cambia nada visible): `VideoDetailFragment.logPlacesFor(1500)` desde `onFullscreenStateChanged` apunta
+  en el registro de la ventana flotante, en cada fotograma que cambie, "place decor=… contentPad=… contentTop=…
+  sheetTop=…/h… offset=… toolbarTop=… e2e=… fs=… bars=…". Pedido al usuario el registro con esta versión.
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy
