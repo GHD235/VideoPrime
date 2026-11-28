@@ -297,13 +297,27 @@ public final class PlayerHelper {
         return 2 * 1024 * 1024L; // ExoPlayer CacheDataSink.MIN_RECOMMENDED_FRAGMENT_SIZE
     }
 
+    /**
+     * PulsePlay: the first bandwidth estimate (40 Mbit/s, above a 4K stream): every video
+     * starts at its highest resolution and only goes down if the real network cannot carry it.
+     */
+    public static final long INITIAL_BITRATE_ESTIMATE = 40_000_000L;
+
+    /**
+     * PulsePlay: adaptive quality that always looks for the highest resolution. It goes up
+     * after 1 s of buffer if the network carries it, uses 85 % of the measured bandwidth (70 %
+     * in ExoPlayer) and only goes down while less than 15 s are buffered, i.e. only when the
+     * video would otherwise stop; with a healthy buffer the quality is kept.
+     *
+     * @return the factory of the adaptive track selection
+     */
     @NonNull
     public static ExoTrackSelection.Factory getQualitySelector() {
         return new AdaptiveTrackSelection.Factory(
                 1000,
-                AdaptiveTrackSelection.DEFAULT_MAX_DURATION_FOR_QUALITY_DECREASE_MS,
+                15_000,
                 AdaptiveTrackSelection.DEFAULT_MIN_DURATION_TO_RETAIN_AFTER_DISCARD_MS,
-                AdaptiveTrackSelection.DEFAULT_BANDWIDTH_FRACTION);
+                0.85f);
     }
 
     @NonNull

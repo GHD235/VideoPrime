@@ -74,9 +74,11 @@ public class VideoPlaybackResolver implements PlaybackResolver {
         final List<MediaSource> mediaSources = new ArrayList<>();
 
         // Create video stream source
+        final List<VideoStream> playableVideoOnly =
+                getPlayableStreams(info.getVideoOnlyStreams(), info.getServiceId());
         final List<VideoStream> videoStreamsList = ListHelper.getSortedStreamVideosList(context,
                 getPlayableStreams(info.getVideoStreams(), info.getServiceId()),
-                getPlayableStreams(info.getVideoOnlyStreams(), info.getServiceId()), false, true);
+                playableVideoOnly, false, true);
         final List<AudioStream> audioStreamsList =
                 getFilteredAudioStreams(context, info.getAudioStreams());
 
@@ -103,8 +105,17 @@ public class VideoPlaybackResolver implements PlaybackResolver {
 
         if (video != null) {
             try {
-                final MediaSource streamSource = PlaybackResolver.buildMediaSource(
-                        dataSource, video, info, PlaybackResolver.cacheKeyOf(info, video), tag);
+                final String cacheKey = PlaybackResolver.cacheKeyOf(info, video);
+                // PulsePlay: with the default quality (nothing chosen by hand) YouTube adapts
+                // between resolutions, starting at and returning to the highest; a quality the
+                // user picks in the menu stays fixed
+                final MediaSource adaptive = playbackQuality == null
+                        ? PlaybackResolver.buildYoutubeAdaptiveVideoSource(dataSource, video,
+                                playableVideoOnly, info, cacheKey, tag)
+                        : null;
+                final MediaSource streamSource = adaptive != null ? adaptive
+                        : PlaybackResolver.buildMediaSource(dataSource, video, info, cacheKey,
+                                tag);
                 mediaSources.add(streamSource);
             } catch (final ResolverException e) {
                 Log.e(TAG, "Unable to create video source", e);

@@ -14,8 +14,11 @@ import com.google.android.exoplayer2.MediaItem;
 import com.google.android.exoplayer2.source.MediaSource;
 import com.google.android.exoplayer2.source.ProgressiveMediaSource;
 import com.google.android.exoplayer2.source.dash.DashMediaSource;
+import com.google.android.exoplayer2.source.dash.manifest.AdaptationSet;
 import com.google.android.exoplayer2.source.dash.manifest.DashManifest;
 import com.google.android.exoplayer2.source.dash.manifest.DashManifestParser;
+import com.google.android.exoplayer2.source.dash.manifest.Period;
+import com.google.android.exoplayer2.source.dash.manifest.Representation;
 import com.google.android.exoplayer2.source.hls.HlsMediaSource;
 import com.google.android.exoplayer2.source.smoothstreaming.SsMediaSource;
 import com.google.android.exoplayer2.source.smoothstreaming.manifest.SsManifest;
@@ -46,6 +49,11 @@ import org.schabi.newpipe.videoprime.TwitchLowLatency;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -291,6 +299,136 @@ public interface PlaybackResolver extends Resolver<StreamInfo, MediaSource> {
     }
     //endregion
 
+
+    //region PulsePlay: adaptive YouTube video
+    /** Lowest resolution the adaptive set may drop to (below it the picture is too poor). */
+    int ADAPTIVE_MIN_HEIGHT = 480;
+
+    /**
+     * PulsePlay: the user wants the highest resolution AND smooth playback. Instead of one fixed
+     * YouTube video stream, the chosen one (the highest the device decodes well) goes together
+     * with the lower resolutions of the SAME container and codec in one DASH adaptation set, so
+     * ExoPlayer switches between them without stopping: it starts at the top and only goes down
+     * when the network cannot keep the buffer, and back up as soon as it can.
+     *
+     * @param dataSource   the player's data source
+     * @param top          the stream chosen as the best one
+     * @param videoOnly    the playable video-only streams of the video
+     * @param streamInfo   the video
+     * @param cacheKey     the cache key of the chosen stream
+     * @param metadata     the media item tag
+     * @return the adaptive source, or null when it does not apply (then the fixed stream is used)
+     */
+    @Nullable
+    static MediaSource buildYoutubeAdaptiveVideoSource(final PlayerDataSource dataSource,
+                                                       final VideoStream top,
+                                                       final List<VideoStream> videoOnly,
+                                                       final StreamInfo streamInfo,
+                                                       final String cacheKey,
+                                                       final MediaItemTag metadata) {
+        if (streamInfo.getService() != ServiceList.YouTube || !top.isVideoOnly()
+                || !isAdaptiveCandidate(top) || top.getContent().startsWith("file:")) {
+            return null;
+        }
+        final ItagItem topItag = Objects.requireNonNull(top.getItagItem());
+        final String family = codecFamily(topItag.getCodec());
+        final int topHeight = top.getHeight();
+        final int topFps = top.getFps();
+        if (family == null || topHeight <= 0) {
+            return null;
+        }
+        // one stream per height below the top: the same container and codec family, with the
+        // highest frame rate not above the top's
+        final Map<Integer, VideoStream> byHeight = new LinkedHashMap<>();
+        for (final VideoStream stream : videoOnly) {
+            if (stream == top || !isAdaptiveCandidate(stream)
+                    || stream.getFormat() != top.getFormat()
+                    || !family.equals(codecFamily(stream.getItagItem().getCodec()))) {
+                continue;
+            }
+            final int height = stream.getHeight();
+            if (height >= topHeight || height < Math.min(ADAPTIVE_MIN_HEIGHT, topHeight)
+                    || stream.getFps() > topFps) {
+                continue;
+            }
+            final VideoStream kept = byHeight.get(height);
+            if (kept == null || stream.getFps() > kept.getFps()) {
+                byHeight.put(height, stream);
+            }
+        }
+        if (byHeight.isEmpty()) {
+            return null;
+        }
+        final List<VideoStream> streams = new ArrayList<>();
+        streams.add(top);
+        streams.addAll(byHeight.values());
+
+        DashManifest first = null;
+        AdaptationSet firstSet = null;
+        final List<Representation> representations = new ArrayList<>();
+        for (final VideoStream stream : streams) {
+            try {
+                final DashManifest manifest = createDashManifest(
+                        YoutubeProgressiveDashManifestCreator.fromProgressiveStreamingUrl(
+                                stream.getContent(), Objects.requireNonNull(stream.getItagItem()),
+                                streamInfo.getDuration()), stream);
+                final AdaptationSet set = manifest.getPeriod(0).adaptationSets.get(0);
+                if (first == null) {
+                    first = manifest;
+                    firstSet = set;
+                }
+                representations.addAll(set.representations);
+            } catch (final IOException | RuntimeException e) {
+                if (stream == top) {
+                    return null; // the top must be there: back to the fixed stream
+                }
+                Log.w(TAG, "Adaptive set: skipping a resolution", e);
+            }
+        }
+        if (first == null || representations.size() < 2) {
+            return null;
+        }
+        final AdaptationSet merged = new AdaptationSet(firstSet.id, firstSet.type,
+                representations, firstSet.accessibilityDescriptors, firstSet.essentialProperties,
+                firstSet.supplementalProperties);
+        final Period period = first.getPeriod(0);
+        final DashManifest manifest = new DashManifest(first.availabilityStartTimeMs,
+                first.durationMs, first.minBufferTimeMs, first.dynamic, first.minUpdatePeriodMs,
+                first.timeShiftBufferDepthMs, first.suggestedPresentationDelayMs,
+                first.publishTimeMs, first.programInformation, first.utcTiming,
+                first.serviceDescription, first.location,
+                Collections.singletonList(new Period(period.id, period.startMs,
+                        Collections.singletonList(merged), period.eventStreams,
+                        period.assetIdentifier)));
+        return dataSource.getYoutubeDashMediaSourceFactory().createMediaSource(manifest,
+                new MediaItem.Builder()
+                        .setTag(metadata)
+                        .setUri(Uri.parse(top.getContent()))
+                        .setCustomCacheKey(cacheKey + "#adaptive")
+                        .build());
+    }
+
+    private static boolean isAdaptiveCandidate(final VideoStream stream) {
+        return stream.isVideoOnly() && stream.isUrl()
+                && stream.getDeliveryMethod() == DeliveryMethod.PROGRESSIVE_HTTP
+                && stream.getItagItem() != null && stream.getFormat() != null;
+    }
+
+    /**
+     * "avc1.640028" → "avc1", "vp9" → "vp9", "av01.0.08M.08" → "av01".
+     *
+     * @param codec the codec of a stream
+     * @return its family, or null if unknown
+     */
+    @Nullable
+    private static String codecFamily(@Nullable final String codec) {
+        if (codec == null || codec.isEmpty()) {
+            return null;
+        }
+        final int dot = codec.indexOf('.');
+        return dot < 0 ? codec : codec.substring(0, dot);
+    }
+    //endregion
 
     //region Generic media sources
     static MediaSource buildMediaSource(final PlayerDataSource dataSource,

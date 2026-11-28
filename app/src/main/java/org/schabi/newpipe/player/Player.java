@@ -233,6 +233,14 @@ public final class Player implements PlaybackListener, Listener {
 
     /** PulsePlay: the biggest video side the panel shows (see the track selector). */
     private int maxVideoSide = Integer.MAX_VALUE;
+    /**
+     * PulsePlay: the bandwidth estimate the quality choice uses. It starts very high, so that a
+     * video starts at its highest resolution; it learns the real network from what is
+     * downloaded and is kept from one video to the next.
+     */
+    private final DefaultBandwidthMeter qualityBandwidthMeter;
+    /** PulsePlay: one step down when the decoder cannot keep up (dropped frames). */
+    private final org.schabi.newpipe.videoprime.SmoothQuality smoothQuality;
     /** PulsePlay: playing at most this much later than the live target still counts as live. */
     private static final long LIVE_EDGE_MARGIN_MILLIS = 6000;
     /** PulsePlay: a "jump" to less than this from where the video is does not seek. */
@@ -320,8 +328,9 @@ public final class Player implements PlaybackListener, Listener {
         setupBroadcastReceiver();
 
         trackSelector = new DefaultTrackSelector(context, PlayerHelper.getQualitySelector());
-        // PulsePlay: adaptive streams (Twitch and YouTube lives, some YouTube videos) always at
-        // their best quality: the player no longer drops it when it thinks the network is slow
+        // PulsePlay: adaptive streams (Twitch and YouTube lives, YouTube videos with the default
+        // quality) start at their best quality and only go down when the network cannot keep
+        // the buffer (see PlayerHelper.getQualitySelector), so the video does not stop
         // (on a TV at most the panel's own pixels: more only makes its decoder struggle; phones
         // and tablets without a cap)
         final int[] panel = DeviceUtils.isTv(context) ? ListHelper.panelSize(context) : null;
@@ -330,11 +339,17 @@ public final class Player implements PlaybackListener, Listener {
         maxVideoSide = panel == null ? Integer.MAX_VALUE
                 : Math.max(panel[0], panel[1]) + 40;
         trackSelector.setParameters(trackSelector.buildUponParameters()
-                .setForceHighestSupportedBitrate(true)
+                .setForceHighestSupportedBitrate(false)
                 .clearViewportSizeConstraints()
                 .setMaxVideoSize(maxVideoSide, maxVideoSide));
+        qualityBandwidthMeter = new DefaultBandwidthMeter.Builder(context)
+                .setInitialBitrateEstimate(PlayerHelper.INITIAL_BITRATE_ESTIMATE)
+                .build();
+        smoothQuality = new org.schabi.newpipe.videoprime.SmoothQuality(trackSelector,
+                maxVideoSide);
+        // (the data source feeds the meter with what is downloaded: that is how it learns)
         final PlayerDataSource dataSource = new PlayerDataSource(context,
-                new DefaultBandwidthMeter.Builder(context).build());
+                qualityBandwidthMeter);
         // what was just watched stays in memory (going back a little does not load again); not
         // on a TV or a phone with little memory, where it would take room from what comes next
         loadController = new LoadController(DeviceUtils.isTv(context)
@@ -713,10 +728,13 @@ public final class Player implements PlaybackListener, Listener {
 
         simpleExoPlayer = new ExoPlayer.Builder(context, renderFactory)
                 .setTrackSelector(trackSelector)
+                .setBandwidthMeter(qualityBandwidthMeter)
                 .setLoadControl(loadController)
                 .setUsePlatformDiagnostics(false)
                 .build();
         simpleExoPlayer.addListener(this);
+        simpleExoPlayer.addAnalyticsListener(smoothQuality);
+        smoothQuality.reset();
         simpleExoPlayer.setPlayWhenReady(playOnReady);
         simpleExoPlayer.setSeekParameters(PlayerHelper.getSeekParameters(context));
         simpleExoPlayer.setWakeMode(C.WAKE_MODE_NETWORK);

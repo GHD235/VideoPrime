@@ -31,6 +31,9 @@ El usuario habla español.
 - Spotify solo como fuente de metadatos (importar playlists vía Web API con PKCE y emparejar
   con YouTube Music). Nunca extraer audio con DRM.
 - Nada de plataformas con DRM (Netflix, Prime, Disney+, Apple Music, Tidal, Deezer).
+- Calidad (2026-11-29, el usuario): resolución ADAPTATIVA buscando siempre la máxima ("que vaya fluido pero a la
+  máxima resolución, el punto medio perfecto", móvil y tele). Sustituye a la regla anterior de "nunca bajar la
+  resolución": se baja solo lo justo para no pararse o no dar tirones y se vuelve a subir en cuanto se puede.
 - PRIORIDAD de la app (2026-11-23, el usuario: "es mi marca diferencial"): 1) que el vídeo se vea lo mejor posible
   y NO se pare (máxima resolución, sin tirones ni parones) y 2) avisar en tiempo real de vídeos nuevos y directos.
   Las dos al mismo nivel; ante la duda, cualquier cambio cede ante estas dos. Sin descuidar lo demás.
@@ -2205,6 +2208,21 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   (`setWindowInsetsAnimationCallback(child, null)` y translationY 0): la página del vídeo no tiene campos de texto.
   OJO: ninguna medida de posición (getTop, padding) lo veía; solo la traslación. Los diagnósticos (`logPlacesFor`,
   "chain=") se quedan de momento.
+- 2026-11-29 (197): Resolución adaptativa a la máxima (petición del usuario: "la máxima definición hace que el vídeo
+  tenga rayadas"). (1) YouTube con la calidad por defecto (sin elegir a mano): `PlaybackResolver.
+  buildYoutubeAdaptiveVideoSource` junta en UN AdaptationSet DASH la resolución elegida (la más alta que el aparato
+  descodifica bien, `CodecSupport`) y las inferiores del MISMO contenedor y familia de códec (avc1/vp9/av01; una por
+  altura, la de más fps sin pasar la de arriba; mínimo 480p), cada una con su manifiesto de
+  `YoutubeProgressiveDashManifestCreator` y fusionadas como objetos `DashManifest`; ExoPlayer cambia entre ellas sin
+  cortar. Si algo falla, el stream fijo de siempre. Calidad elegida en el menú = fija como antes. OTF/HLS/locales no.
+  (2) `Player`: fuera `setForceHighestSupportedBitrate(true)` (también Twitch y directos de YouTube adaptan);
+  `PlayerHelper.getQualitySelector`: sube con 1 s de búfer, usa el 85 % del ancho de banda medido y solo BAJA con
+  menos de 15 s en el búfer (es decir, solo si se iba a parar); medidor propio (`qualityBandwidthMeter`) que empieza
+  en 40 Mbit/s (todo vídeo arranca a la máxima) y aprende de un vídeo al siguiente. (3) `videoprime/SmoothQuality.kt`:
+  si el aparato no descodifica a tiempo (≥50 fotogramas perdidos en <10 s, dos veces en 1 min, no en los 3 s tras un
+  cambio) limita un escalón para el resto del vídeo (`setMaxVideoSize`, junto al tope de la tele); el siguiente vídeo
+  vuelve arriba. Los cambios de calidad se apuntan en el "Registro de la ventana flotante" ("quality …"). El botón de
+  calidad sigue mostrando la resolución objetivo (la de arriba). Sin probar en aparatos.
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy
