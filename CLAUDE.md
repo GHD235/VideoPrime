@@ -2148,6 +2148,13 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   los botones) pedía más que 1280. Ahora `MainPlayerUi.updateCenterOffset` centra los botones con `translationY` (sin
   relleno) y, en pantalla completa (no en PiP), `setHeightThumbnail` fija `player_placeholder` al alto de la pantalla
   (MATCH_PARENT fuera). Al girar, la caja medía un momento 2772x2772 (alto viejo del decor): el pin lo tapa.
+  Vídeo + foto con ca95201: "mucho peor": con la caja ya de 1280, el relleno de la zona de gestos de abajo (traído de
+  upstream 73717d44, entrada 130; ~136 px en horizontal) subía el panel hasta tapar el centro → QUITADO (la barra de
+  progreso va arriba del panel, que ya tiene su margen). La banda negra al girar: en el primer fotograma en horizontal
+  la hoja (`fragment_player_holder`, `BottomSheetBehavior`) seguía separada de arriba lo que medía la barra de estado
+  en vertical (Material usa los últimos insets: `getExpandedOffset` = alto padre − alto hoja recortado por `insetTop`)
+  y asomaba la barra de la app. `CustomBottomSheetBehavior.setFullscreen` → `getExpandedOffset()` = 0 en pantalla
+  completa (desde `VideoDetailFragment.markFullscreen`, con `requestLayout` de la hoja si cambia).
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy

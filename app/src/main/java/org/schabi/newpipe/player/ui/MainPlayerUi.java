@@ -272,14 +272,15 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
                     final WindowInsetsCompat result =
                             ViewCompat.onApplyWindowInsets(view, windowInsets);
                     if (isFullscreen) {
-                        final int gestureBottom = windowInsets.getInsets(
-                                WindowInsetsCompat.Type.mandatorySystemGestures()).bottom;
                         // PulsePlay: the camera hole is on one side only (landscape), so the
                         // controls were pushed off the middle of the video, which is centred on
-                        // the screen: the same space on both sides keeps them square with it
+                        // the screen: the same space on both sides keeps them square with it.
+                        // No extra room for the system's gesture area at the bottom (it pushed
+                        // the panel ~136 px up): the seek bar is at the top of the panel, which
+                        // already keeps its own margin from the edge.
                         final int side = Math.max(view.getPaddingLeft(), view.getPaddingRight());
                         view.setPadding(side, view.getPaddingTop(), side,
-                                Math.max(gestureBottom, view.getPaddingBottom()));
+                                view.getPaddingBottom());
                     }
                     return result;
                 });

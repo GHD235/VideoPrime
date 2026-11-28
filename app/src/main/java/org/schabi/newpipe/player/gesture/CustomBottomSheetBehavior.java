@@ -24,6 +24,23 @@ public class CustomBottomSheetBehavior extends BottomSheetBehavior<FrameLayout> 
         super(context, attrs);
     }
 
+    /**
+     * PulsePlay: in full screen the sheet sits at the very top. Material keeps it below the
+     * status bar's height (the last insets it saw); on the first frame after turning the phone
+     * those were still the portrait ones, so a band (the app's bar behind) showed above the
+     * video, and the whole page moved down when Android sent them again.
+     */
+    private boolean fullscreen = false;
+
+    public void setFullscreen(final boolean value) {
+        fullscreen = value;
+    }
+
+    @Override
+    public int getExpandedOffset() {
+        return fullscreen ? 0 : super.getExpandedOffset();
+    }
+
     Rect globalRect = new Rect();
     private boolean skippingInterception = false;
     private final List<Integer> skipInterceptionOfElements = List.of(

@@ -111,6 +111,7 @@ import org.schabi.newpipe.player.PlayerService;
 import org.schabi.newpipe.player.PlayerType;
 import org.schabi.newpipe.player.event.OnKeyDownListener;
 import org.schabi.newpipe.player.event.PlayerServiceExtendedEventListener;
+import org.schabi.newpipe.player.gesture.CustomBottomSheetBehavior;
 import org.schabi.newpipe.player.helper.PlayerHelper;
 import org.schabi.newpipe.player.helper.PlayerHolder;
 import org.schabi.newpipe.player.playqueue.PlayQueue;
@@ -2827,6 +2828,16 @@ public final class VideoDetailFragment
      * @param fullscreen whether the video fills the screen now
      */
     private void markFullscreen(final boolean fullscreen) {
+        if (bottomSheetBehavior instanceof CustomBottomSheetBehavior) {
+            final CustomBottomSheetBehavior sheet = (CustomBottomSheetBehavior) bottomSheetBehavior;
+            final int before = sheet.getExpandedOffset();
+            sheet.setFullscreen(fullscreen);
+            final View sheetView = activity == null ? null
+                    : activity.findViewById(R.id.fragment_player_holder);
+            if (before != sheet.getExpandedOffset() && sheetView != null) {
+                sheetView.requestLayout();
+            }
+        }
         if (binding != null) {
             binding.appBarLayout.setTag(R.id.pulseplay_fullscreen,
                     fullscreen ? Boolean.TRUE : null);
