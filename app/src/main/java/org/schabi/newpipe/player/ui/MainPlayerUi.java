@@ -278,9 +278,11 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
                         // No extra room for the system's gesture area at the bottom (it pushed
                         // the panel ~136 px up): the seek bar is at the top of the panel, which
                         // already keeps its own margin from the edge.
+                        // Nor at the top and bottom: the bars are hidden in full screen, but with
+                        // the "stable" layout Android still reported the status bar's height
+                        // (~136 px), so the controls sat lower than on the TV (no status bar).
                         final int side = Math.max(view.getPaddingLeft(), view.getPaddingRight());
-                        view.setPadding(side, view.getPaddingTop(), side,
-                                view.getPaddingBottom());
+                        view.setPadding(side, 0, side, 0);
                     }
                     return result;
                 });

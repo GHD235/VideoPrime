@@ -2173,6 +2173,11 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   tal como estaba, y redimensionar el SurfaceView tira su imagen). `ExpandableSurfaceView.referenceSize` usa ahora el
   lado largo de la pantalla a lo ancho para vídeos anchos (a lo alto para verticales): mismo tamaño en las dos
   orientaciones, en vertical se encoge por escala.
+  Petición del usuario (20:01): en el móvil, como en la tele (que encaja bien): sin "A continuación" (ya) y título,
+  barra y botones centrados en la pantalla. Arriba sobraban ~136 px: con `SYSTEM_UI_FLAG_LAYOUT_STABLE` Android sigue
+  dando el alto de la barra de estado aunque esté oculta y `fitsSystemWindows` de `playbackControlRoot` lo ponía de
+  relleno. En pantalla completa el escuchador de insets de `MainPlayerUi` deja arriba y abajo a 0 (lados = el mayor
+  recorte). El CI de 6160079 falló por un 429 de Maven Central (relanzado).
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy
