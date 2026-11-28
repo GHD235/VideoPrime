@@ -2190,6 +2190,12 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   Diagnóstico (no cambia nada visible): `VideoDetailFragment.logPlacesFor(1500)` desde `onFullscreenStateChanged` apunta
   en el registro de la ventana flotante, en cada fotograma que cambie, "place decor=… contentPad=… contentTop=…
   sheetTop=…/h… offset=… toolbarTop=… e2e=… fs=… bars=…". Pedido al usuario el registro con esta versión.
+  Registro con 9e01caa: al girar a pantalla completa todas las piezas medidas están a 0 (decor 2772x1280,
+  contentPad, contentTop, sheetTop, offset y toolbarTop), pero el padre del vídeo sigue 152 px más abajo en la
+  ventana durante ~330 ms (`pinned y=-152`, `arm … 383 152 …`, getGlobalVisibleRect empieza en y=152). La franja
+  viene de alguna pieza que está entre la vista y la ventana y no se había medido. Diagnóstico nuevo: con cada
+  corrección del pin, `ExpandableSurfaceView.describeAncestors` añade "chain=" con cada antecesor (hasta el decor) que no
+  está a 0 (top, paddingTop, translationY, scrollY, alto, id). Pedido el registro.
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy

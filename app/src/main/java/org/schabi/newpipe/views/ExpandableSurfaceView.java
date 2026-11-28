@@ -325,7 +325,8 @@ public class ExpandableSurfaceView extends SurfaceView {
         final float x = root.getWidth() / 2f - centerX;
         final float y = root.getHeight() / 2f - centerY;
         if (Math.abs(getTranslationY() - y) > 2 || Math.abs(getTranslationX() - x) > 2) {
-            PipLog.log("surfaceView pinned x=" + Math.round(x) + " y=" + Math.round(y));
+            PipLog.log("surfaceView pinned x=" + Math.round(x) + " y=" + Math.round(y)
+                    + " chain=" + describeAncestors());
         }
         if (Math.abs(getTranslationX() - x) > 0.5f) {
             setTranslationX(x);
@@ -333,6 +334,37 @@ public class ExpandableSurfaceView extends SurfaceView {
         if (Math.abs(getTranslationY() - y) > 0.5f) {
             setTranslationY(y);
         }
+    }
+
+    // PulsePlay: diagnostic for the black band while rotating to full screen: every ancestor up
+    // to the window that is not at 0 (top, padding, translation or scroll)
+    private String describeAncestors() {
+        final StringBuilder out = new StringBuilder();
+        View view = this;
+        int depth = 0;
+        while (view != null && depth < 40) {
+            final int top = view.getTop();
+            final int pad = view.getPaddingTop();
+            final float ty = view.getTranslationY();
+            final int sy = view.getScrollY();
+            if (top != 0 || pad != 0 || ty != 0 || sy != 0) {
+                String name = view.getClass().getSimpleName();
+                if (view.getId() != View.NO_ID) {
+                    try {
+                        name += "/" + getResources().getResourceEntryName(view.getId());
+                    } catch (final Exception ignored) {
+                        // a generated id without a name
+                    }
+                }
+                out.append(" [").append(depth).append(' ').append(name)
+                        .append(" t=").append(top).append(" p=").append(pad)
+                        .append(" ty=").append(Math.round(ty)).append(" sy=").append(sy)
+                        .append(" h=").append(view.getHeight()).append(']');
+            }
+            view = view.getParent() instanceof View ? (View) view.getParent() : null;
+            depth++;
+        }
+        return out.length() == 0 ? " none" : out.toString();
     }
 
     @Override
