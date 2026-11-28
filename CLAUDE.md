@@ -2206,8 +2206,8 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   estado que se oculta al girar), mueve la hoja con translationY a donde estaba antes y solo la devuelve a 0 al acabar
   la animación (~330 ms). `CustomBottomSheetBehavior.onLayoutChild` lo quita tras cada layout
   (`setWindowInsetsAnimationCallback(child, null)` y translationY 0): la página del vídeo no tiene campos de texto.
-  OJO: ninguna medida de posición (getTop, padding) lo veía; solo la traslación. Los diagnósticos (`logPlacesFor`,
-  "chain=") se quedan de momento.
+  OJO: ninguna medida de posición (getTop, padding) lo veía; solo la traslación. CONFIRMADO por el usuario (c7d330f:
+  "Va bien"). Quitado `logPlacesFor`; se queda "chain=" en el apunte del pin (solo sale si el vídeo se descoloca).
 - 2026-11-29 (197): Resolución adaptativa a la máxima (petición del usuario: "la máxima definición hace que el vídeo
   tenga rayadas"). (1) YouTube con la calidad por defecto (sin elegir a mano): `PlaybackResolver.
   buildYoutubeAdaptiveVideoSource` junta en UN AdaptationSet DASH la resolución elegida (la más alta que el aparato

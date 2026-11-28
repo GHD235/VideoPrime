@@ -2685,7 +2685,6 @@ public final class VideoDetailFragment
             setHeightThumbnail();
         }
         markFullscreen(fullscreen);
-        logPlacesFor(1500);
         blockPageFocus(fullscreen);
         setupBrightness();
         if (!isPlayerAndPlayerServiceAvailable()
@@ -2909,52 +2908,6 @@ public final class VideoDetailFragment
             content.setPadding(0, 0, 0, 0);
             WindowCompat.setDecorFitsSystemWindows(activity.getWindow(), true);
         }
-    }
-
-    /**
-     * PulsePlay (diagnosis, "Registro de la ventana flotante"): for a moment after full screen
-     * changes, logs where the parts that can push the page down are each time they move: the
-     * content's padding, the sheet's top, the app's toolbar and the window's insets. A band of
-     * ~152 px stayed above the video for ~330 ms after turning the phone.
-     *
-     * @param millis how long to keep logging
-     */
-    private void logPlacesFor(final long millis) {
-        if (activity == null) {
-            return;
-        }
-        final View decor = activity.getWindow().getDecorView();
-        final long until = android.os.SystemClock.uptimeMillis() + millis;
-        final String[] last = {""};
-        final ViewTreeObserver.OnPreDrawListener[] holder =
-                new ViewTreeObserver.OnPreDrawListener[1];
-        holder[0] = () -> {
-            if (android.os.SystemClock.uptimeMillis() > until || activity == null) {
-                decor.getViewTreeObserver().removeOnPreDrawListener(holder[0]);
-                return true;
-            }
-            final View content = activity.findViewById(android.R.id.content);
-            final View sheet = activity.findViewById(R.id.fragment_player_holder);
-            final View toolbar = activity.findViewById(R.id.toolbar_layout);
-            final WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(decor);
-            final String now = "decor=" + decor.getWidth() + "x" + decor.getHeight()
-                    + " contentPad=" + (content == null ? "-" : content.getPaddingTop())
-                    + " contentTop=" + (content == null ? "-" : content.getTop())
-                    + " sheetTop=" + (sheet == null ? "-"
-                            : sheet.getTop() + "/h" + sheet.getHeight())
-                    + " offset=" + (bottomSheetBehavior == null ? "-"
-                            : bottomSheetBehavior.getExpandedOffset())
-                    + " toolbarTop=" + (toolbar == null ? "-" : toolbar.getTop())
-                    + " e2e=" + pageEdgeToEdge + " fs=" + isFullscreen()
-                    + " bars=" + (insets == null ? "-"
-                            : insets.getInsets(WindowInsetsCompat.Type.systemBars()));
-            if (!now.equals(last[0])) {
-                last[0] = now;
-                PipLog.log("place " + now);
-            }
-            return true;
-        };
-        decor.getViewTreeObserver().addOnPreDrawListener(holder[0]);
     }
 
     private void applyContentPadding() {
