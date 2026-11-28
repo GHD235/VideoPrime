@@ -47,6 +47,17 @@ public class ExpandableSurfaceView extends SurfaceView {
     private int pageWidth = 0;
     private final ViewTreeObserver.OnGlobalLayoutListener pipLayoutListener =
             this::updatePipTransform;
+    /**
+     * PulsePlay: in full screen the video is kept in the middle of the screen whatever its
+     * parents do. On the user's phone (landscape, full screen) the page under the player moved
+     * ~135 px (the status bar's height) when the controls came in and back when they went, and
+     * the video with it, after two fixes of the moving parts that could not be measured here.
+     */
+    private boolean pinned = false;
+    private final ViewTreeObserver.OnPreDrawListener pinListener = () -> {
+        pinToWindow();
+        return true;
+    };
 
     public ExpandableSurfaceView(final Context context, final AttributeSet attrs) {
         super(context, attrs);
@@ -264,9 +275,67 @@ public class ExpandableSurfaceView extends SurfaceView {
         requestLayout();
     }
 
+    /**
+     * PulsePlay: keep the video in the middle of the screen (full screen) or let it follow its
+     * parents again.
+     *
+     * @param pin whether the player is in full screen
+     */
+    public void setPinnedToWindow(final boolean pin) {
+        if (pinned == pin) {
+            return;
+        }
+        pinned = pin;
+        getViewTreeObserver().removeOnPreDrawListener(pinListener);
+        if (pin) {
+            getViewTreeObserver().addOnPreDrawListener(pinListener);
+            invalidate();
+        } else if (pipWidth == 0) {
+            setTranslationX(0);
+            setTranslationY(0);
+        }
+    }
+
+    /** Before each frame: the centre of the view on the centre of the screen. */
+    private void pinToWindow() {
+        if (!pinned || pipWidth != 0 || getWidth() <= 0 || getHeight() <= 0
+                || !(getParent() instanceof View)) {
+            return;
+        }
+        final Activity activity = findActivity();
+        if (activity == null || DeviceUtils.isTv(activity)
+                || Build.VERSION.SDK_INT >= Build.VERSION_CODES.N
+                && (activity.isInMultiWindowMode() || activity.isInPictureInPictureMode())) {
+            return;
+        }
+        final View root = getRootView();
+        if (root == null || root.getWidth() <= 0 || root.getHeight() <= 0) {
+            return;
+        }
+        // where the view is without its own translation (its parent's place + its own)
+        ((View) getParent()).getLocationInWindow(location);
+        final float centerX = location[0] + getLeft() + getWidth() / 2f;
+        final float centerY = location[1] + getTop() + getHeight() / 2f;
+        final float x = root.getWidth() / 2f - centerX;
+        final float y = root.getHeight() / 2f - centerY;
+        if (Math.abs(getTranslationY() - y) > 2 || Math.abs(getTranslationX() - x) > 2) {
+            PipLog.log("surfaceView pinned x=" + Math.round(x) + " y=" + Math.round(y));
+        }
+        if (Math.abs(getTranslationX() - x) > 0.5f) {
+            setTranslationX(x);
+        }
+        if (Math.abs(getTranslationY() - y) > 0.5f) {
+            setTranslationY(y);
+        }
+    }
+
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        if (pinned) {
+            getViewTreeObserver().removeOnPreDrawListener(pinListener);
+            getViewTreeObserver().addOnPreDrawListener(pinListener);
+        }
         // a new window (the activity recreated): the listener goes to its observer
         if (pipWidth != 0) {
             getViewTreeObserver().removeOnGlobalLayoutListener(pipLayoutListener);
@@ -277,6 +346,7 @@ public class ExpandableSurfaceView extends SurfaceView {
     @Override
     protected void onDetachedFromWindow() {
         getViewTreeObserver().removeOnGlobalLayoutListener(pipLayoutListener);
+        getViewTreeObserver().removeOnPreDrawListener(pinListener);
         super.onDetachedFromWindow();
     }
 

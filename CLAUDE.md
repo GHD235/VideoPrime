@@ -2119,6 +2119,18 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   los 12 vídeos → `ParsingException: Got HTML document, expected JSON response`; búsqueda, YT Music, canal, lista y
   Twitch bien, y desde el entorno los 6 vídeos cargan (0,8-3,2 s). Extractor `a104a668`: `VideoPrimeSmokeTest.isIpBlock`
   cuenta esa excepción como bloqueo de IP (como "confirma que no eres un bot"); si todo está bloqueado se omite.
+- 2026-11-28 (196): Vídeo del usuario (móvil nuevo girado, pantalla completa): al salir los controles el vídeo entero
+  bajaba ~135 px (la altura de la barra de estado; medido fotograma a fotograma: banda negra arriba y el vídeo cortado
+  abajo, mismo ancho) y volvía al ocultarse, tras las entradas 167/169/190/192. En vez de otra hipótesis:
+  `ExpandableSurfaceView.setPinnedToWindow` (desde `MainPlayerUi.toggleFullscreen`, quitado en `destroy`): en pantalla
+  completa un `OnPreDrawListener` pone la traslación = centro de la pantalla − centro de la vista (padre +
+  getLeft/getTop, sin su propia traslación) antes de cada fotograma; no en PiP (lo lleva `updatePipTransform`), tele ni
+  pantalla dividida. Apunta "surfaceView pinned x= y=" en el registro de la ventana flotante cuando corrige >2 px (si el
+  usuario lo comparte se ve cuánto se movía el padre). Botón de pantalla completa: NewPipe solo lo enseñaba con el giro
+  automático APAGADO (el móvil nuevo lo tiene encendido) → siempre visible; con giro automático encendido fija la
+  orientación pedida y `VideoDetailFragment.releaseRotationWhenHeld` (OrientationEventListener) la suelta
+  (`SCREEN_ORIENTATION_UNSPECIFIED`) cuando el móvil se sostiene de verdad así, como YouTube; parado en `onDestroy` y
+  `restoreDefaultOrientation`. Revisado por agente. Sin probar en el móvil.
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy

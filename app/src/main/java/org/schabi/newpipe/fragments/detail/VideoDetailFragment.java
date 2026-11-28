@@ -41,6 +41,7 @@ import android.util.TypedValue;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
+import android.view.OrientationEventListener;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewParent;
@@ -438,6 +439,7 @@ public final class VideoDetailFragment
     @Override
     public void onDestroy() {
         super.onDestroy();
+        stopRotationRelease();
         if (pipReceiver != null) {
             try {
                 activity.unregisterReceiver(pipReceiver);
@@ -2179,6 +2181,7 @@ public final class VideoDetailFragment
     //////////////////////////////////////////////////////////////////////////*/
 
     private void restoreDefaultOrientation() {
+        stopRotationRelease();
         if (isPlayerAvailable() && player.videoPlayerSelected()) {
             toggleFullscreenIfInFullscreenMode();
         }
@@ -2724,6 +2727,54 @@ public final class VideoDetailFragment
                 : ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE;
 
         activity.setRequestedOrientation(newOrientation);
+        releaseRotationWhenHeld(!isLandscape);
+    }
+
+    /** PulsePlay: see {@link #releaseRotationWhenHeld}. */
+    @Nullable
+    private OrientationEventListener rotationRelease;
+
+    /**
+     * PulsePlay: the full-screen button is shown also with auto-rotate on. It fixes the screen
+     * to the other orientation; once the user really holds the phone that way, auto-rotate
+     * works again (turning the phone back then leaves full screen as usual), as in YouTube.
+     *
+     * @param landscape the orientation just asked for
+     */
+    private void releaseRotationWhenHeld(final boolean landscape) {
+        stopRotationRelease();
+        if (activity == null || globalScreenOrientationLocked(activity)) {
+            return; // auto-rotate off: the screen stays as asked, as before
+        }
+        final OrientationEventListener listener = new OrientationEventListener(activity) {
+            @Override
+            public void onOrientationChanged(final int degrees) {
+                if (degrees == ORIENTATION_UNKNOWN) {
+                    return;
+                }
+                final boolean heldLandscape = degrees > 60 && degrees < 120
+                        || degrees > 240 && degrees < 300;
+                final boolean heldPortrait = degrees < 30 || degrees > 330;
+                if (landscape ? heldLandscape : heldPortrait) {
+                    stopRotationRelease();
+                    if (activity != null && !globalScreenOrientationLocked(activity)) {
+                        activity.setRequestedOrientation(
+                                ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+                    }
+                }
+            }
+        };
+        if (listener.canDetectOrientation()) {
+            rotationRelease = listener;
+            listener.enable();
+        }
+    }
+
+    private void stopRotationRelease() {
+        if (rotationRelease != null) {
+            rotationRelease.disable();
+            rotationRelease = null;
+        }
     }
 
     /*

@@ -342,6 +342,7 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
         if (isFullscreen) {
             toggleFullscreen();
         }
+        binding.surfaceView.setPinnedToWindow(false);
         // PulsePlay: the views are kept for the next UI (e.g. the popup): no full-screen look
         // left behind even if toggleFullscreen could not run (no listener or player any more)
         binding.upNextPanel.setVisibility(View.GONE);
@@ -1143,9 +1144,9 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
     //region Video size, orientation, fullscreen
 
     private void setupScreenRotationButton() {
-        binding.screenRotationButton.setVisibility(globalScreenOrientationLocked(context)
-                || isVerticalVideo || DeviceUtils.isTablet(context)
-                ? View.VISIBLE : View.GONE);
+        // PulsePlay: always there (NewPipe showed it only with auto-rotate off: with it on, the
+        // only way in and out of full screen was turning the phone)
+        binding.screenRotationButton.setVisibility(View.VISIBLE);
         // PulsePlay: "down" from the big buttons lands on it, only while it is there
         final int down = binding.screenRotationButton.getVisibility() == View.VISIBLE
                 ? R.id.screenRotationButton : View.NO_ID;
@@ -1203,6 +1204,7 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
             // from landscape to portrait (open vertical video to reproduce)
             binding.playbackControlRoot.setPadding(0, 0, 0, 0);
         }
+        binding.surfaceView.setPinnedToWindow(isFullscreen);
         fragmentListener.onFullscreenStateChanged(isFullscreen);
 
         binding.metadataView.setVisibility(isFullscreen ? View.VISIBLE : View.GONE);
