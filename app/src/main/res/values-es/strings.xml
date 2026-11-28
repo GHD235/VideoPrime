@@ -1173,4 +1173,9 @@
     <string name="pulseplay_time_seconds">%d s</string>
     <string name="pulseplay_offline_saved_of">%1$d de %2$d guardadas</string>
     <string name="pulseplay_offline_others">Otras canciones</string>
+    <string name="pulseplay_quality_title">Calidad</string>
+    <string name="pulseplay_quality_auto">Automática</string>
+    <string name="pulseplay_quality_auto_hint">La máxima que vaya fluida</string>
+    <string name="pulseplay_quality_auto_now">Ahora %1$s · la máxima que vaya fluida</string>
+    <string name="pulseplay_quality_auto_short">Auto · %1$s</string>
 </resources>

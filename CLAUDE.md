@@ -2221,8 +2221,13 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   en 40 Mbit/s (todo vídeo arranca a la máxima) y aprende de un vídeo al siguiente. (3) `videoprime/SmoothQuality.kt`:
   si el aparato no descodifica a tiempo (≥50 fotogramas perdidos en <10 s, dos veces en 1 min, no en los 3 s tras un
   cambio) limita un escalón para el resto del vídeo (`setMaxVideoSize`, junto al tope de la tele); el siguiente vídeo
-  vuelve arriba. Los cambios de calidad se apuntan en el "Registro de la ventana flotante" ("quality …"). El botón de
-  calidad sigue mostrando la resolución objetivo (la de arriba). Sin probar en aparatos.
+  vuelve arriba. Los cambios de calidad se apuntan en el "Registro de la ventana flotante" ("quality …"). Revisión:
+  el `PlayerDataSource` alimenta ese mismo medidor (si no, se quedaba en 40 Mbit/s y nunca bajaba).
+  Foto del usuario (botón "MPEG-4 1080p60" al pulsar): el botón dice solo la calidad ("Auto · 1080p60" = lo que suena
+  ahora en automático, `SmoothQuality.playingLabel` + `onChange` → `VideoPlayerUi.updateQualityText`; "720p60" si se
+  eligió a mano) y al pulsarlo sale `videoprime/QualitySheet.kt` (hoja como la de velocidad: "Automática" primero con
+  lo que suena, luego una línea por resolución con 4K/2K/Full HD/HD y ✓ violeta en la elegida; `MainPlayerUi.
+  onQualityClicked`; la emergente vieja sigue con el menú, ya sin "MPEG-4"). Sin probar en aparatos.
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy

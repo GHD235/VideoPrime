@@ -379,6 +379,9 @@ public final class Player implements PlaybackListener, Listener {
                 new MediaSessionPlayerUi(this, mediaSession, sessionConnector),
                 new NotificationPlayerUi(this)
         );
+        // PulsePlay: the quality button follows what plays in automatic mode
+        smoothQuality.setOnChange(() -> UIs.get(VideoPlayerUi.class)
+                .ifPresent(VideoPlayerUi::updateQualityText));
     }
 
     private VideoPlaybackResolver.QualityResolver getQualityResolver() {
@@ -2892,6 +2895,26 @@ public final class Player implements PlaybackListener, Listener {
             }
             return false;
         }
+    }
+
+    /**
+     * PulsePlay: the resolution chosen by hand in the quality sheet.
+     *
+     * @return the chosen resolution, or null when the quality is automatic (adaptive)
+     */
+    @Nullable
+    public String getPlaybackQuality() {
+        return videoResolver.getPlaybackQuality();
+    }
+
+    /**
+     * PulsePlay: the resolution that plays right now (it changes in automatic mode).
+     *
+     * @return e.g. "1080p60", or null before the first frame
+     */
+    @Nullable
+    public String getPlayingResolution() {
+        return smoothQuality.getPlayingLabel();
     }
 
     public void setPlaybackQuality(@Nullable final String quality) {

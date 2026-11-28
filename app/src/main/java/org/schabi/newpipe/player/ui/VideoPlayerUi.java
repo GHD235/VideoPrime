@@ -64,7 +64,6 @@ import com.google.android.exoplayer2.video.VideoSize;
 import org.schabi.newpipe.App;
 import org.schabi.newpipe.R;
 import org.schabi.newpipe.databinding.PlayerBinding;
-import org.schabi.newpipe.extractor.MediaFormat;
 import org.schabi.newpipe.extractor.stream.AudioStream;
 import org.schabi.newpipe.extractor.stream.StreamInfo;
 import org.schabi.newpipe.extractor.stream.StreamType;
@@ -1347,14 +1346,30 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
 
         for (int i = 0; i < availableStreams.size(); i++) {
             final VideoStream videoStream = availableStreams.get(i);
-            qualityPopupMenu.getMenu().add(POPUP_MENU_ID_QUALITY, i, Menu.NONE, MediaFormat
-                    .getNameById(videoStream.getFormatId()) + " " + videoStream.getResolution());
+            qualityPopupMenu.getMenu().add(POPUP_MENU_ID_QUALITY, i, Menu.NONE,
+                    videoStream.getResolution());
         }
         qualityPopupMenu.setOnMenuItemClickListener(this);
         qualityPopupMenu.setOnDismissListener(this);
 
-        player.getSelectedVideoStream()
-                .ifPresent(s -> binding.qualityTextView.setText(s.getResolution()));
+        updateQualityText();
+    }
+
+    /**
+     * PulsePlay: the quality button says only the quality: "Auto · 1080p60" (what plays now)
+     * in automatic mode, "720p60" when chosen by hand.
+     */
+    public void updateQualityText() {
+        final String fixed = player.getPlaybackQuality();
+        final String shown = fixed != null ? fixed
+                : Optional.ofNullable(player.getPlayingResolution())
+                        .or(() -> player.getSelectedVideoStream().map(VideoStream::getResolution))
+                        .orElse(null);
+        if (shown == null) {
+            return;
+        }
+        binding.qualityTextView.setText(fixed != null ? shown
+                : context.getString(R.string.pulseplay_quality_auto_short, shown));
     }
 
     private void buildAudioTrackMenu() {
@@ -1484,13 +1499,13 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
 
     protected abstract void onPlaybackSpeedClicked();
 
-    private void onQualityClicked() {
+    /**
+     * PulsePlay: the quality is chosen in a sheet (MainPlayerUi); the old menu stays for the
+     * players without an activity (the floating popup).
+     */
+    protected void onQualityClicked() {
         qualityPopupMenu.show();
         isSomePopupMenuVisible = true;
-
-        player.getSelectedVideoStream()
-                .map(s -> MediaFormat.getNameById(s.getFormatId()) + " " + s.getResolution())
-                .ifPresent(binding.qualityTextView::setText);
     }
 
     private void onAudioTracksClicked() {
@@ -1542,8 +1557,7 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
 
         final String newResolution = availableStreams.get(menuItemIndex).getResolution();
         player.setPlaybackQuality(newResolution);
-
-        binding.qualityTextView.setText(menuItem.getTitle());
+        updateQualityText();
     }
 
     private void onAudioTrackItemClick(@NonNull final MenuItem menuItem) {
@@ -1576,8 +1590,7 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
             Log.d(TAG, "onDismiss() called with: menu = [" + menu + "]");
         }
         isSomePopupMenuVisible = false; //TODO check if this works
-        player.getSelectedVideoStream()
-                .ifPresent(s -> binding.qualityTextView.setText(s.getResolution()));
+        updateQualityText();
 
         if (player.isPlaying()) {
             hideControls(DEFAULT_CONTROLS_DURATION, 0);

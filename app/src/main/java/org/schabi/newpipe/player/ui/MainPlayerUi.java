@@ -62,6 +62,7 @@ import org.schabi.newpipe.R;
 import org.schabi.newpipe.databinding.PlayerBinding;
 import org.schabi.newpipe.extractor.stream.StreamInfo;
 import org.schabi.newpipe.extractor.stream.StreamSegment;
+import org.schabi.newpipe.extractor.stream.VideoStream;
 import org.schabi.newpipe.fragments.OnScrollBelowItemsListener;
 import org.schabi.newpipe.fragments.detail.VideoDetailFragment;
 import org.schabi.newpipe.info_list.StreamSegmentAdapter;
@@ -83,6 +84,7 @@ import org.schabi.newpipe.player.playqueue.PlayQueueItemTouchCallback;
 import org.schabi.newpipe.util.DeviceUtils;
 import org.schabi.newpipe.util.external_communication.KoreUtils;
 import org.schabi.newpipe.util.external_communication.ShareUtils;
+import org.schabi.newpipe.videoprime.QualitySheet;
 import org.schabi.newpipe.videoprime.SpeedSheet;
 import org.schabi.newpipe.videoprime.VideoPip;
 import org.schabi.newpipe.views.FocusOverlayView;
@@ -1127,6 +1129,26 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
                 SpeedSheet.show(activity, player.getPlaybackSpeed(),
                         player.getPlaybackPitch(), player.getPlaybackSkipSilence(),
                         player::setPlaybackParameters));
+    }
+
+    @Override
+    protected void onQualityClicked() {
+        // PulsePlay: "Automatic" first and one line per resolution, in a sheet like the speed
+        final List<VideoStream> streams = Optional.ofNullable(player.getCurrentMetadata())
+                .flatMap(MediaItemTag::getMaybeQuality)
+                .map(MediaItemTag.Quality::getSortedVideoStreams)
+                .orElse(null);
+        final Optional<AppCompatActivity> activity = getParentActivity();
+        if (streams == null || streams.isEmpty() || activity.isEmpty()) {
+            super.onQualityClicked();
+            return;
+        }
+        QualitySheet.show(activity.get(), streams, player.getPlaybackQuality(),
+                player.getPlaybackQuality() == null ? player.getPlayingResolution() : null,
+                quality -> {
+                    player.setPlaybackQuality(quality);
+                    updateQualityText();
+                });
     }
 
     @Override

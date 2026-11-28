@@ -1199,4 +1199,9 @@
     <string name="pulseplay_time_seconds">%d s</string>
     <string name="pulseplay_offline_saved_of">%1$d of %2$d saved</string>
     <string name="pulseplay_offline_others">Other songs</string>
+    <string name="pulseplay_quality_title">Quality</string>
+    <string name="pulseplay_quality_auto">Automatic</string>
+    <string name="pulseplay_quality_auto_hint">The highest that plays smoothly</string>
+    <string name="pulseplay_quality_auto_now">Now %1$s · the highest that plays smoothly</string>
+    <string name="pulseplay_quality_auto_short">Auto · %1$s</string>
 </resources>

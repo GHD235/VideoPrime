@@ -30,6 +30,13 @@ class SmoothQuality(
     private var lastStrikeAt = 0L
     private var formatAt = 0L
 
+    /** Called (main thread) when the resolution that plays changes. */
+    var onChange: Runnable? = null
+
+    /** What plays now ("1080p60"), or null before the first frame. */
+    val playingLabel: String?
+        get() = current?.takeIf { it.height > 0 }?.let { label(it) }
+
     /** Back to the top (a new video, or a new player). */
     fun reset() {
         lastStrikeAt = 0L
@@ -73,6 +80,9 @@ class SmoothQuality(
             PipLog.log("quality ${label(before)} -> ${label(format)} (${format.bitrate / 1000} kbps)")
         } else if (before == null) {
             PipLog.log("quality start ${label(format)} of ${heights.size} resolutions")
+        }
+        if (before?.height != format.height || before.frameRate != format.frameRate) {
+            onChange?.run()
         }
     }
 
