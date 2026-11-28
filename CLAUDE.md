@@ -2178,6 +2178,12 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   dando el alto de la barra de estado aunque esté oculta y `fitsSystemWindows` de `playbackControlRoot` lo ponía de
   relleno. En pantalla completa el escuchador de insets de `MainPlayerUi` deja arriba y abajo a 0 (lados = el mayor
   recorte). El CI de 6160079 falló por un 429 de Maven Central (relanzado).
+  Vídeo con 6984100: pantalla completa mejor, pero en pantalla pequeña (vertical) la caja del reproductor salía cuadrada
+  con negro encima y debajo del vídeo: la superficie ahora mide como en horizontal (2276x1280) y `player_placeholder`
+  (match_parent en un padre wrap_content) crecía a ese alto; de ese fotograma parte también la animación del giro (la
+  franja negra). Ahora `setHeightThumbnail` fija `player_placeholder` al alto de la página SIEMPRE (no solo en pantalla
+  completa; MATCH_PARENT solo en PiP) y al salir de pantalla completa se llama a `setHeightThumbnail()` (antes
+  `makeDefaultHeightForVideoPlaceholder`, que lo dejaba crecer otra vez).
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy

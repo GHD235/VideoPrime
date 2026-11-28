@@ -72,6 +72,7 @@ import androidx.preference.PreferenceManager;
 import com.evernote.android.state.State;
 import com.google.android.exoplayer2.PlaybackException;
 import com.google.android.exoplayer2.PlaybackParameters;
+import com.google.android.exoplayer2.ui.AspectRatioFrameLayout;
 import com.google.android.material.appbar.AppBarLayout;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.tabs.TabLayout;
@@ -1732,7 +1733,15 @@ public final class VideoDetailFragment
         // the controls asked for more than a phone in landscape has (the video moved down).
         final ViewGroup.LayoutParams holder = binding.playerPlaceholder.getLayoutParams();
         // (not in the picture-in-picture window: that path stays as it was)
-        final int holderHeight = isFullscreen() && !VideoPip.getActive() ? newHeight
+        // Also on the page: the surface keeps the landscape size in both orientations (no black
+        // when turning the phone), and as match_parent of a wrap_content parent the box grew to
+        // it: a square box with black above and below the video.
+        // (a vertical video zoomed/filled on the page may grow the box up to maxHeight, as before)
+        final boolean tallZoomed = !isFullscreen() && isPlayerAvailable()
+                && player.UIs().get(MainPlayerUi.class).map(ui -> ui.isVerticalVideo()
+                        && ui.getBinding().surfaceView.getResizeMode()
+                        != AspectRatioFrameLayout.RESIZE_MODE_FIT).orElse(false);
+        final int holderHeight = !VideoPip.getActive() && !tallZoomed ? newHeight
                 : FrameLayout.LayoutParams.MATCH_PARENT;
         if (holder.height != holderHeight) {
             holder.height = holderHeight;
@@ -2670,10 +2679,10 @@ public final class VideoDetailFragment
     public void onFullscreenStateChanged(final boolean fullscreen) {
         // PulsePlay: the room for the bars goes (or comes back) in this same frame
         applyContentPadding();
-        if (!fullscreen) {
+        if (!fullscreen && binding != null && getView() != null) {
             // PulsePlay: the player's box goes back to the page's height even if the early
             // return below skips setHeightThumbnail (it was fixed to the screen's in full screen)
-            makeDefaultHeightForVideoPlaceholder();
+            setHeightThumbnail();
         }
         markFullscreen(fullscreen);
         blockPageFocus(fullscreen);
