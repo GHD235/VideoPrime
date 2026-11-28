@@ -145,8 +145,8 @@ public class ExpandableSurfaceView extends SurfaceView {
     }
 
     /**
-     * PulsePlay: the size the surface always has: the video's shape fitted in the screen as it
-     * is now (it changes only when the screen turns).
+     * PulsePlay: the size the surface always has: the video's shape fitted in the screen (as
+     * if turned to the video's orientation, so it does not change when the phone turns).
      *
      * @return width and height, or null before Android 7 (a scaled SurfaceView is not drawn
      * where its view is) and on the TV
@@ -166,8 +166,14 @@ public class ExpandableSurfaceView extends SurfaceView {
             return null;
         }
         final android.util.DisplayMetrics metrics = activity.getResources().getDisplayMetrics();
-        final int screenWidth = metrics.widthPixels;
-        final int screenHeight = metrics.heightPixels;
+        // PulsePlay: the same size in both orientations (the screen's long side across for a
+        // wide video, down for a tall one). It used to follow the screen as it was, so turning
+        // the phone resized the surface (1280x720 → 2276x1280 in the user's log) and Android
+        // threw its picture away: black until the next frame, in the middle of going full screen
+        final int longSide = Math.max(metrics.widthPixels, metrics.heightPixels);
+        final int shortSide = Math.min(metrics.widthPixels, metrics.heightPixels);
+        final int screenWidth = videoAspectRatio >= 1 ? longSide : shortSide;
+        final int screenHeight = videoAspectRatio >= 1 ? shortSide : longSide;
         if (screenWidth <= 0 || screenHeight <= 0) {
             return null;
         }
