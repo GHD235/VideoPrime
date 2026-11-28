@@ -2114,6 +2114,11 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   imagen sin tamaño y `BestThumbnail` esperaba siempre a `hq720` (que tarda 1-1,6 s en dar 404 en canciones antiguas);
   ahora la pide a 720 px con `Scale.FILL` (espera corta de 450 ms y misma caché que las listas; una 16:9 sigue dando
   720 px de alto para el cuadrado). Imágenes deformes en el coche: sin saber aún dónde; pedida foto. Sin probar en aparatos.
+- 2026-11-28 (195): Vigilancia #47 fallida (foto del usuario): falsa alarma. Desde la IP de GitHub la API del
+  reproductor (`youtubei.googleapis.com/youtubei/v1/player`) devolvía una página HTML ("tráfico inusual" de Google) para
+  los 12 vídeos → `ParsingException: Got HTML document, expected JSON response`; búsqueda, YT Music, canal, lista y
+  Twitch bien, y desde el entorno los 6 vídeos cargan (0,8-3,2 s). Extractor `a104a668`: `VideoPrimeSmokeTest.isIpBlock`
+  cuenta esa excepción como bloqueo de IP (como "confirma que no eres un bot"); si todo está bloqueado se omite.
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy
