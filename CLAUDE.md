@@ -2135,6 +2135,12 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   derecha del centro del vídeo): `fitsSystemWindows` de `playbackControlRoot` solo apartaba del agujero de la cámara por
   un lado. En pantalla completa el escuchador de insets de `MainPlayerUi` pone el mismo relleno a izquierda y derecha
   (el mayor de los dos).
+  Foto + vídeo con bc7c900: controles ya simétricos, pero el bloque de controles seguía ~135 px más abajo que la pantalla
+  (cortado abajo) y al girar a pantalla completa el primer fotograma mostraba arriba una banda con la barra de la app.
+  Causa de fondo: la app usa la disposición antigua (`windowOptOutEdgeToEdgeEnforcement`, target 35) y Android 17 a ratos
+  baja todo el contenido de la ventana lo que mide la barra de estado. Ahora `hideSystemUi` (pantalla completa, no en
+  pantalla dividida) llama a `WindowCompat.setDecorFitsSystemWindows(window, false)` y `showSystemUi` lo devuelve a
+  true: en pantalla completa la ventana nunca desplaza la app. Se queda el pin del vídeo como respaldo.
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy

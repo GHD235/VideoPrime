@@ -62,6 +62,7 @@ import androidx.appcompat.widget.Toolbar;
 import androidx.compose.ui.platform.AbstractComposeView;
 import androidx.coordinatorlayout.widget.CoordinatorLayout;
 import androidx.core.content.ContextCompat;
+import androidx.core.view.WindowCompat;
 import androidx.fragment.app.Fragment;
 import androidx.preference.PreferenceManager;
 
@@ -2850,6 +2851,8 @@ public final class VideoDetailFragment
                     WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT;
         }
         activity.getWindow().getDecorView().setSystemUiVisibility(0);
+        // PulsePlay: the window lays the app out below the bars again (see hideSystemUi)
+        WindowCompat.setDecorFitsSystemWindows(activity.getWindow(), true);
         activity.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
         // VideoPrime: the status bar goes back to the app's dark header, not to the accent colour
         activity.getWindow().setStatusBarColor(ThemeHelper.resolveColorFromAttr(
@@ -2882,6 +2885,11 @@ public final class VideoDetailFragment
         final boolean isInMultiWindow = DeviceUtils.isInMultiWindow(activity);
         if (!isInMultiWindow) {
             visibility |= View.SYSTEM_UI_FLAG_FULLSCREEN;
+            // PulsePlay: in full screen the window never moves the app for the status bar. With
+            // the old flags alone, Android 17 still did it at moments (when the controls came
+            // in, on the first frame after turning the phone): the whole page, video and
+            // controls went ~135 px down (a black band at the top) and back.
+            WindowCompat.setDecorFitsSystemWindows(activity.getWindow(), false);
         }
         activity.getWindow().getDecorView().setSystemUiVisibility(visibility);
 
