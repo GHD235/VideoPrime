@@ -274,10 +274,12 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
                     if (isFullscreen) {
                         final int gestureBottom = windowInsets.getInsets(
                                 WindowInsetsCompat.Type.mandatorySystemGestures()).bottom;
-                        if (gestureBottom > view.getPaddingBottom()) {
-                            view.setPadding(view.getPaddingLeft(), view.getPaddingTop(),
-                                    view.getPaddingRight(), gestureBottom);
-                        }
+                        // PulsePlay: the camera hole is on one side only (landscape), so the
+                        // controls were pushed off the middle of the video, which is centred on
+                        // the screen: the same space on both sides keeps them square with it
+                        final int side = Math.max(view.getPaddingLeft(), view.getPaddingRight());
+                        view.setPadding(side, view.getPaddingTop(), side,
+                                Math.max(gestureBottom, view.getPaddingBottom()));
                     }
                     return result;
                 });
@@ -1199,6 +1201,8 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
             // how controls changes it's position from `0` to `nav bar height` padding.
             // So just hide the controls to hide this visual inconsistency
             hideControls(0, 0);
+            // PulsePlay: the same space on both sides even if the insets did not change
+            ViewCompat.requestApplyInsets(binding.playbackControlRoot);
         } else {
             // Apply window insets because Android will not do it when orientation changes
             // from landscape to portrait (open vertical video to reproduce)

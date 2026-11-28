@@ -2131,6 +2131,10 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   orientación pedida y `VideoDetailFragment.releaseRotationWhenHeld` (OrientationEventListener) la suelta
   (`SCREEN_ORIENTATION_UNSPECIFIED`) cuando el móvil se sostiene de verdad así, como YouTube; parado en `onDestroy` y
   `restoreDefaultOrientation`. Revisado por agente. Sin probar en el móvil.
+  Foto con a36ffa2: el vídeo ya no se mueve y el botón sale, pero los controles estaban descuadrados (pausa ~75 px a la
+  derecha del centro del vídeo): `fitsSystemWindows` de `playbackControlRoot` solo apartaba del agujero de la cámara por
+  un lado. En pantalla completa el escuchador de insets de `MainPlayerUi` pone el mismo relleno a izquierda y derecha
+  (el mayor de los dos).
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy
