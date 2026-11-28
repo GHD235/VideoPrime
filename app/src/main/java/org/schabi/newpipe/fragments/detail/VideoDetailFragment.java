@@ -62,7 +62,10 @@ import androidx.appcompat.widget.Toolbar;
 import androidx.compose.ui.platform.AbstractComposeView;
 import androidx.coordinatorlayout.widget.CoordinatorLayout;
 import androidx.core.content.ContextCompat;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
 import androidx.preference.PreferenceManager;
 
@@ -496,6 +499,7 @@ public final class VideoDetailFragment
 
     @Override
     public void onDestroyView() {
+        setPageEdgeToEdge(false);
         if (binding != null) {
             binding.getRoot().removeCallbacks(closePlayerLater);
         }
@@ -2664,6 +2668,8 @@ public final class VideoDetailFragment
 
     @Override
     public void onFullscreenStateChanged(final boolean fullscreen) {
+        // PulsePlay: the room for the bars goes (or comes back) in this same frame
+        applyContentPadding();
         if (!fullscreen) {
             // PulsePlay: the player's box goes back to the page's height even if the early
             // return below skips setHeightThumbnail (it was fixed to the screen's in full screen)
@@ -2847,6 +2853,70 @@ public final class VideoDetailFragment
         }
     }
 
+    /**
+     * PulsePlay: while the video page is open, the app keeps the room for the system bars
+     * itself (padding on the content) instead of the window doing it. The window took ~330 ms
+     * to notice the bars had gone after the phone turned (log of the user's Android 17 phone:
+     * the page stayed 152 px down), and the rotation animation is made from that first frame:
+     * a black band at the top. Now full screen drops the padding in the same frame.
+     */
+    private boolean pageEdgeToEdge = false;
+    @NonNull
+    private Insets lastBars = Insets.NONE;
+
+    private void setPageEdgeToEdge(final boolean wanted) {
+        if (activity == null) {
+            return;
+        }
+        final boolean on = wanted && !DeviceUtils.isInMultiWindow(activity);
+        final View content = activity.findViewById(android.R.id.content);
+        if (content == null || pageEdgeToEdge == on) {
+            applyContentPadding();
+            return;
+        }
+        pageEdgeToEdge = on;
+        if (on) {
+            // the bars as they are now, so that the first frame keeps the same layout
+            final WindowInsetsCompat now = ViewCompat.getRootWindowInsets(content);
+            if (now != null) {
+                lastBars = now.getInsets(WindowInsetsCompat.Type.systemBars());
+            }
+            ViewCompat.setOnApplyWindowInsetsListener(content, (v, insets) -> {
+                if (!isFullscreen()) {
+                    // (in full screen the bars are hidden: the ones from before are kept for
+                    // the way back, so that the page does not sit under them for a moment)
+                    lastBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+                }
+                applyContentPadding();
+                // in full screen the player still needs the camera hole (cut-out) insets;
+                // otherwise the content already keeps the room, as the window did
+                return isFullscreen() ? insets : WindowInsetsCompat.CONSUMED;
+            });
+            WindowCompat.setDecorFitsSystemWindows(activity.getWindow(), false);
+            applyContentPadding();
+        } else {
+            ViewCompat.setOnApplyWindowInsetsListener(content, null);
+            content.setPadding(0, 0, 0, 0);
+            WindowCompat.setDecorFitsSystemWindows(activity.getWindow(), true);
+        }
+    }
+
+    private void applyContentPadding() {
+        if (!pageEdgeToEdge || activity == null) {
+            return;
+        }
+        final View content = activity.findViewById(android.R.id.content);
+        if (content == null) {
+            return;
+        }
+        final Insets bars = isFullscreen() ? Insets.NONE : lastBars;
+        if (content.getPaddingLeft() != bars.left || content.getPaddingTop() != bars.top
+                || content.getPaddingRight() != bars.right
+                || content.getPaddingBottom() != bars.bottom) {
+            content.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+        }
+    }
+
     /** PulsePlay: whether hideSystemUi hid the bars and nothing brought them back yet. */
     private boolean systemUiHidden = false;
 
@@ -2857,6 +2927,7 @@ public final class VideoDetailFragment
      */
     private void showSystemUiIfHidden() {
         markFullscreen(false);
+        setPageEdgeToEdge(false);
         if (systemUiHidden) {
             showSystemUi();
         }
@@ -2878,8 +2949,6 @@ public final class VideoDetailFragment
                     WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT;
         }
         activity.getWindow().getDecorView().setSystemUiVisibility(0);
-        // PulsePlay: the window lays the app out below the bars again (see hideSystemUi)
-        WindowCompat.setDecorFitsSystemWindows(activity.getWindow(), true);
         activity.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
         // VideoPrime: the status bar goes back to the app's dark header, not to the accent colour
         activity.getWindow().setStatusBarColor(ThemeHelper.resolveColorFromAttr(
@@ -2912,11 +2981,6 @@ public final class VideoDetailFragment
         final boolean isInMultiWindow = DeviceUtils.isInMultiWindow(activity);
         if (!isInMultiWindow) {
             visibility |= View.SYSTEM_UI_FLAG_FULLSCREEN;
-            // PulsePlay: in full screen the window never moves the app for the status bar. With
-            // the old flags alone, Android 17 still did it at moments (when the controls came
-            // in, on the first frame after turning the phone): the whole page, video and
-            // controls went ~135 px down (a black band at the top) and back.
-            WindowCompat.setDecorFitsSystemWindows(activity.getWindow(), false);
         }
         activity.getWindow().getDecorView().setSystemUiVisibility(visibility);
 
@@ -3356,6 +3420,7 @@ public final class VideoDetailFragment
                         // Disable click because overlay buttons located on top of buttons
                         // from the player
                         setOverlayElementsClickable(false);
+                        setPageEdgeToEdge(true);
                         hideSystemUiIfNeeded();
                         // PulsePlay: back from the mini player still in full screen (the state
                         // did not change, so onFullscreenStateChanged does not come again)

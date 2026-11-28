@@ -2155,6 +2155,15 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   en vertical (Material usa los últimos insets: `getExpandedOffset` = alto padre − alto hoja recortado por `insetTop`)
   y asomaba la barra de la app. `CustomBottomSheetBehavior.setFullscreen` → `getExpandedOffset()` = 0 en pantalla
   completa (desde `VideoDetailFragment.markFullscreen`, con `requestLayout` de la hoja si cambia).
+  Registro con 4c42392: los controles ya no mueven la caja (se queda en 1280). La banda negra al girar: durante ~330 ms
+  tras girar la página entera seguía 152 px abajo (`arm … 383 152 …`, luego y=0): es la ventana (disposición antigua)
+  que coloca la app bajo la barra de estado y tarda en enterarse de que ya no está. Ahora, con la página del vídeo
+  abierta (EXPANDED, no en pantalla dividida), `VideoDetailFragment.setPageEdgeToEdge(true)`:
+  `setDecorFitsSystemWindows(false)` y el hueco de las barras lo pone la app como relleno de `android.R.id.content`
+  (escuchador de insets que devuelve CONSUMED fuera de pantalla completa y los insets enteros dentro, para el recorte de
+  la cámara); `applyContentPadding()` lo quita en el mismo fotograma al entrar en pantalla completa (al empezar
+  `onFullscreenStateChanged`) y vuelve a poner las barras de antes al salir. Se apaga al bajar/cerrar la página
+  (`showSystemUiIfHidden`) y en `onDestroyView`. hide/showSystemUi ya no tocan `setDecorFitsSystemWindows`.
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy
