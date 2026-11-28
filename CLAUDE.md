@@ -2141,6 +2141,13 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   baja todo el contenido de la ventana lo que mide la barra de estado. Ahora `hideSystemUi` (pantalla completa, no en
   pantalla dividida) llama a `WindowCompat.setDecorFitsSystemWindows(window, false)` y `showSystemUi` lo devuelve a
   true: en pantalla completa la ventana nunca desplaza la app. Se queda el pin del vídeo como respaldo.
+  Registro del usuario con 3f57d7e (Xiaomi 2602BPC18G, Android 17) — CAUSA REAL: "fullscreen player moved 2772,1280 ->
+  2772,1552 controls=true": la caja del reproductor crecía 272 px al salir los controles (y "surfaceView pinned y=-136"
+  lo compensaba solo en el vídeo). `player_placeholder` es match_parent dentro de un FrameLayout wrap_content, así que
+  toma el alto que piden sus hijos, y `centerControls` (relleno arriba = fin de la fila del título, abajo = panel, más
+  los botones) pedía más que 1280. Ahora `MainPlayerUi.updateCenterOffset` centra los botones con `translationY` (sin
+  relleno) y, en pantalla completa (no en PiP), `setHeightThumbnail` fija `player_placeholder` al alto de la pantalla
+  (MATCH_PARENT fuera). Al girar, la caja medía un momento 2772x2772 (alto viejo del decor): el pin lo tapa.
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy

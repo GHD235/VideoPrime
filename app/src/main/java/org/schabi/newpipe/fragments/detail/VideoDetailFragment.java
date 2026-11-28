@@ -1722,6 +1722,17 @@ public final class VideoDetailFragment
                 new FrameLayout.LayoutParams(
                         RelativeLayout.LayoutParams.MATCH_PARENT, newHeight));
         binding.detailThumbnailImageView.setMinimumHeight(newHeight);
+        // PulsePlay: in full screen the player's box is exactly the screen's height. As
+        // match_parent of a wrap_content parent it took the height its contents asked for, and
+        // the controls asked for more than a phone in landscape has (the video moved down).
+        final ViewGroup.LayoutParams holder = binding.playerPlaceholder.getLayoutParams();
+        // (not in the picture-in-picture window: that path stays as it was)
+        final int holderHeight = isFullscreen() && !VideoPip.getActive() ? newHeight
+                : FrameLayout.LayoutParams.MATCH_PARENT;
+        if (holder.height != holderHeight) {
+            holder.height = holderHeight;
+            binding.playerPlaceholder.setLayoutParams(holder);
+        }
         if (isPlayerAvailable()) {
             final int maxHeight = (int) (metrics.heightPixels * MAX_PLAYER_HEIGHT);
             player.UIs().get(VideoPlayerUi.class).ifPresent(ui ->
@@ -2652,6 +2663,11 @@ public final class VideoDetailFragment
 
     @Override
     public void onFullscreenStateChanged(final boolean fullscreen) {
+        if (!fullscreen) {
+            // PulsePlay: the player's box goes back to the page's height even if the early
+            // return below skips setHeightThumbnail (it was fixed to the screen's in full screen)
+            makeDefaultHeightForVideoPlaceholder();
+        }
         markFullscreen(fullscreen);
         blockPageFocus(fullscreen);
         setupBrightness();

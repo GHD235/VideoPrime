@@ -1358,9 +1358,17 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
         final int bottom = centerAbovePanel
                 ? binding.bottomPanel.getHeight() + panelMargin
                 : 0;
-        if (binding.centerControls.getPaddingTop() != top
-                || binding.centerControls.getPaddingBottom() != bottom) {
-            binding.centerControls.setPadding(0, top, 0, bottom);
+        // PulsePlay: moved, not padded. The padding plus the buttons asked for more height than
+        // a phone in landscape has, and the player's box (in a wrap_content parent) grew with
+        // it: 1280 → 1552 px whenever the controls showed, so the video went ~136 px down and
+        // the bottom of the controls off the screen (the user's log). A translation takes no room.
+        if (binding.centerControls.getPaddingTop() != 0
+                || binding.centerControls.getPaddingBottom() != 0) {
+            binding.centerControls.setPadding(0, 0, 0, 0);
+        }
+        final float shift = (top - bottom) / 2f;
+        if (binding.centerControls.getTranslationY() != shift) {
+            binding.centerControls.setTranslationY(shift);
         }
     }
 
