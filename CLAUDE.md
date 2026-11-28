@@ -2196,6 +2196,15 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   viene de alguna pieza que está entre la vista y la ventana y no se había medido. Diagnóstico nuevo: con cada
   corrección del pin, `ExpandableSurfaceView.describeAncestors` añade "chain=" con cada antecesor (hasta el decor) que no
   está a 0 (top, paddingTop, translationY, scrollY, alto, id). Pedido el registro.
+  CAUSA ENCONTRADA (registro con 9e86233 + vídeo a cámara lenta del usuario): la franja era la barra de la pantalla
+  principal asomando porque `fragment_player_holder` tenía `translationY=152` ("chain=[8 FragmentContainerView/
+  fragment_player_holder ty=152]"). Lo pone Material: `BottomSheetBehavior.onLayoutChild` registra un
+  `InsetsAnimationCallback` (pensado para seguir al teclado) que, en CUALQUIER animación de insets (aquí, la barra de
+  estado que se oculta al girar), mueve la hoja con translationY a donde estaba antes y solo la devuelve a 0 al acabar
+  la animación (~330 ms). `CustomBottomSheetBehavior.onLayoutChild` lo quita tras cada layout
+  (`setWindowInsetsAnimationCallback(child, null)` y translationY 0): la página del vídeo no tiene campos de texto.
+  OJO: ninguna medida de posición (getTop, padding) lo veía; solo la traslación. Los diagnósticos (`logPlacesFor`,
+  "chain=") se quedan de momento.
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy

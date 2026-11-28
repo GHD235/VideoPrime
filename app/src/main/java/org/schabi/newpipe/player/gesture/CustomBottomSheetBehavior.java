@@ -10,6 +10,7 @@ import android.widget.FrameLayout;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.coordinatorlayout.widget.CoordinatorLayout;
+import androidx.core.view.ViewCompat;
 
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 
@@ -39,6 +40,27 @@ public class CustomBottomSheetBehavior extends BottomSheetBehavior<FrameLayout> 
     @Override
     public int getExpandedOffset() {
         return fullscreen ? 0 : super.getExpandedOffset();
+    }
+
+    /**
+     * PulsePlay: Material gives the sheet a window-insets animation callback (meant to follow the
+     * keyboard) that, on ANY insets animation, moves the sheet back by translationY to where it
+     * was before and only brings it to 0 when the animation ends. Turning the phone to full
+     * screen hides the status bar: the whole video page stayed 152 px down for ~330 ms and the
+     * app's bar behind it showed as a band (seen in the user's log: fragment_player_holder
+     * ty=152). The video page has no text field, so the keyboard part is not needed. Removed
+     * after every layout (Material sets it again if it lays out a new sheet view).
+     */
+    @Override
+    public boolean onLayoutChild(@NonNull final CoordinatorLayout parent,
+                                 @NonNull final FrameLayout child,
+                                 final int layoutDirection) {
+        final boolean result = super.onLayoutChild(parent, child, layoutDirection);
+        ViewCompat.setWindowInsetsAnimationCallback(child, null);
+        if (child.getTranslationY() != 0f) {
+            child.setTranslationY(0f);
+        }
+        return result;
     }
 
     Rect globalRect = new Rect();
