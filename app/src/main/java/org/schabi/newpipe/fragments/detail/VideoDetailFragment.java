@@ -875,6 +875,12 @@ public final class VideoDetailFragment
             Log.d(TAG, "onBackPressed() called");
         }
 
+        // PulsePlay: Back first closes the quality panel over the player
+        if (isPlayerAvailable() && player.UIs().get(MainPlayerUi.class)
+                .map(MainPlayerUi::closeQualityPanel).orElse(false)) {
+            return true;
+        }
+
         // If we are in fullscreen mode just exit from it via first back press
         // (PulsePlay: without pausing, as YouTube does)
         if (isFullscreen()) {
@@ -1884,6 +1890,8 @@ public final class VideoDetailFragment
     public void hidePlayerControlsNow() {
         PipLog.log("hidePlayerControlsNow");
         if (isPlayerAvailable()) {
+            // PulsePlay: the quality panel must not go into the floating window
+            player.UIs().get(MainPlayerUi.class).ifPresent(MainPlayerUi::closeQualityPanelNow);
             player.UIs().get(VideoPlayerUi.class).ifPresent(ui -> {
                 // hideControls animates later: the frame Android captures must already lack them
                 ui.getBinding().playbackControlRoot.setVisibility(View.INVISIBLE);

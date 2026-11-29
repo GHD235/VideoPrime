@@ -2228,6 +2228,12 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   eligió a mano) y al pulsarlo sale `videoprime/QualitySheet.kt` (hoja como la de velocidad: "Automática" primero con
   lo que suena, luego una línea por resolución con 4K/2K/Full HD/HD y ✓ violeta en la elegida; `MainPlayerUi.
   onQualityClicked`; la emergente vieja sigue con el menú, ya sin "MPEG-4"). Sin probar en aparatos.
+  "Se abre una pantalla que ocupa todo; ¿flotante o desplegable en el lateral?": la hoja pasa a ser
+  `videoprime/QualityPanel.kt`, un panel que entra desde la derecha ENCIMA del reproductor (ComposeView en la raíz de
+  `player.xml`, como la cuenta atrás; 42 % del ancho, 230-340 dp; fondo atenuado, tocar fuera / elegir / Atrás lo
+  cierra: `VideoDetailFragment.onBackPressed` → `MainPlayerUi.closeQualityPanel`). Se quita al momento al ir a la
+  ventana flotante (`hidePlayerControlsNow`), al acabar el vídeo (antes de la cuenta atrás) y con otro vídeo. Borrada
+  `QualitySheet.kt`. `SmoothQuality` apunta también en logcat (etiqueta `PulsePlayQuality`).
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy

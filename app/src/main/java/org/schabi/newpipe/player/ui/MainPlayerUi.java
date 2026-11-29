@@ -84,7 +84,7 @@ import org.schabi.newpipe.player.playqueue.PlayQueueItemTouchCallback;
 import org.schabi.newpipe.util.DeviceUtils;
 import org.schabi.newpipe.util.external_communication.KoreUtils;
 import org.schabi.newpipe.util.external_communication.ShareUtils;
-import org.schabi.newpipe.videoprime.QualitySheet;
+import org.schabi.newpipe.videoprime.QualityPanel;
 import org.schabi.newpipe.videoprime.SpeedSheet;
 import org.schabi.newpipe.videoprime.VideoPip;
 import org.schabi.newpipe.views.FocusOverlayView;
@@ -115,6 +115,11 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
     /** PulsePlay: "Siguiente en 5 s" when the video ends (TV mock-up "al acabar"). */
     @Nullable
     private PlayerEndCountdown endCountdown;
+    /** PulsePlay: the quality panel that slides in over the player (created when used). */
+    @Nullable
+    private QualityPanel qualityPanel;
+    @Nullable
+    private String qualityPanelUrl;
     /** PulsePlay: a new video should fill the screen as soon as the player exists. */
     private boolean pendingAutoFullscreen = false;
     private boolean isFullscreen = false;
@@ -365,6 +370,10 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
         }
         hideEndCountdown();
         endCountdown = null;
+        if (qualityPanel != null) {
+            qualityPanel.remove();
+            qualityPanel = null;
+        }
         applyStyle(STYLE_PLAIN);
 
         removeViewFromParent();
@@ -629,6 +638,7 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
     @Override
     public void onCompleted() {
         super.onCompleted();
+        closeQualityPanelNow(); // before the count: both block the controls' focus
         // PulsePlay: with "play next automatically" on, the next suggestion starts after a short
         // count; the full screen stays (on the TV the video goes on as on YouTube)
         if (PlayerHelper.isAutoQueueEnabled(context) && player.getRepeatMode()
@@ -835,6 +845,10 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
     public void onMetadataChanged(@NonNull final StreamInfo info) {
         super.onMetadataChanged(info);
         hideEndCountdown();
+        if (qualityPanel != null && qualityPanel.isShowing()
+                && !info.getUrl().equals(qualityPanelUrl)) {
+            closeQualityPanelNow(); // another video: its list of qualities is another
+        }
         showHideKodiButton();
         // PulsePlay: which suggestions were already watched, read now (off the main thread) so
         // that "Up next" and the count at the end leave them out
@@ -1133,22 +1147,41 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
 
     @Override
     protected void onQualityClicked() {
-        // PulsePlay: "Automatic" first and one line per resolution, in a sheet like the speed
+        // PulsePlay: "Automatic" first and one line per resolution, in a panel over the player
         final List<VideoStream> streams = Optional.ofNullable(player.getCurrentMetadata())
                 .flatMap(MediaItemTag::getMaybeQuality)
                 .map(MediaItemTag.Quality::getSortedVideoStreams)
                 .orElse(null);
-        final Optional<AppCompatActivity> activity = getParentActivity();
-        if (streams == null || streams.isEmpty() || activity.isEmpty()) {
+        if (streams == null || streams.isEmpty()) {
             super.onQualityClicked();
             return;
         }
-        QualitySheet.show(activity.get(), streams, player.getPlaybackQuality(),
+        if (qualityPanel == null) {
+            qualityPanel = new QualityPanel(binding.getRoot());
+        }
+        qualityPanelUrl = player.getCurrentStreamInfo().map(StreamInfo::getUrl).orElse(null);
+        qualityPanel.show(streams, player.getPlaybackQuality(),
                 player.getPlaybackQuality() == null ? player.getPlayingResolution() : null,
                 quality -> {
                     player.setPlaybackQuality(quality);
                     updateQualityText();
                 });
+    }
+
+    /**
+     * PulsePlay: Back first closes the quality panel.
+     *
+     * @return whether the panel was open
+     */
+    public boolean closeQualityPanel() {
+        return qualityPanel != null && qualityPanel.dismiss();
+    }
+
+    /** PulsePlay: takes the quality panel away at once (floating window, end, another video). */
+    public void closeQualityPanelNow() {
+        if (qualityPanel != null) {
+            qualityPanel.remove();
+        }
     }
 
     @Override

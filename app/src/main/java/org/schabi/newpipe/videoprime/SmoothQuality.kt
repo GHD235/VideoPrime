@@ -47,7 +47,7 @@ class SmoothQuality(
             trackSelector.setParameters(
                 trackSelector.buildUponParameters().setMaxVideoSize(baseMaxSide, baseMaxSide)
             )
-            PipLog.log("quality cap removed")
+            note("quality cap removed")
         }
     }
 
@@ -77,9 +77,9 @@ class SmoothQuality(
         current = format
         formatAt = SystemClock.uptimeMillis()
         if (before != null && before.height != format.height) {
-            PipLog.log("quality ${label(before)} -> ${label(format)} (${format.bitrate / 1000} kbps)")
+            note("quality ${label(before)} -> ${label(format)} (${format.bitrate / 1000} kbps)")
         } else if (before == null) {
-            PipLog.log("quality start ${label(format)} of ${heights.size} resolutions")
+            note("quality start ${label(format)} of ${heights.size} resolutions")
         }
         if (before?.height != format.height || before.frameRate != format.frameRate) {
             onChange?.run()
@@ -102,7 +102,7 @@ class SmoothQuality(
         }
         if (now - lastStrikeAt > STRIKES_WITHIN_MS) {
             lastStrikeAt = now // first strike: one burst can be a hiccup
-            PipLog.log("quality ${label(format)}: $droppedFrames frames dropped in $elapsedMs ms")
+            note("quality ${label(format)}: $droppedFrames frames dropped in $elapsedMs ms")
             return
         }
         lastStrikeAt = 0L
@@ -114,7 +114,13 @@ class SmoothQuality(
                 minOf(baseMaxSide, lower.height)
             )
         )
-        PipLog.log("quality ${label(format)} too heavy for this device: capped at ${label(lower)}")
+        note("quality ${label(format)} too heavy for this device: capped at ${label(lower)}")
+    }
+
+    /** In the "Registro de la ventana flotante" and in logcat (tag PulsePlayQuality). */
+    private fun note(text: String) {
+        PipLog.log(text)
+        android.util.Log.i("PulsePlayQuality", text)
     }
 
     private fun label(format: Format): String {
