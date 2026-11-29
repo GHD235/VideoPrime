@@ -108,6 +108,9 @@ jobs:
           } >> "$GITHUB_ENV"
           echo "Avisos instantáneos: sí ($url)" >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Espejo de Maven Central (evita los 429)
+        run: mkdir -p ~/.gradle/init.d && cp .github/videoprime/central-mirror.gradle ~/.gradle/init.d/
+
       - name: Compilar APK
         run: ./gradlew assembleContinuous --stacktrace -DskipFormatKtlint
 

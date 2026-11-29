@@ -1,0 +1,19 @@
+// PulsePlay CI: Maven Central (repo.maven.apache.org) answers 429 "Too Many Requests" to GitHub runners
+// now and then and the build fails. Google's public mirror of Maven Central goes first.
+def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+def first = { handler ->
+    def r = handler.maven { url mirror }
+    handler.remove(r)
+    handler.addFirst(r)
+}
+beforeSettings { settings ->
+    first(settings.pluginManagement.repositories)
+    settings.pluginManagement.repositories { gradlePluginPortal(); google() }
+    settings.dependencyResolutionManagement.repositories.whenObjectAdded { }
+    settings.gradle.settingsEvaluated { s -> first(s.dependencyResolutionManagement.repositories) }
+}
+allprojects {
+    if (rootProject.name == 'buildSrc') {
+        afterEvaluate { first(repositories); first(buildscript.repositories) }
+    }
+}

@@ -2242,6 +2242,10 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   resoluciones solo de vídeo se crean bien con `indexRange` (16/16 y 18/18); el juego VP9 de Big Buck Bunny sería
   2160p60/1440p60/1080p60/720p60/480p. El emulador API 35 sin aceleración no llegó a reproducir (system_server se
   reiniciaba); la reproducción en sí queda para el móvil (registro "quality …").
+- 2026-11-29 (198): CI: la APK fc5f360 falló por un 429 de Maven Central ("Too Many Requests"; pasa a menudo desde
+  GitHub). Ahora los workflows de APK, comprobaciones (app y extractor) y vigilancia copian
+  `.github/videoprime/central-mirror.gradle` a `~/.gradle/init.d/` antes de Gradle: el espejo público de Google de
+  Maven Central va primero (el mismo init script que se usa en local desde la entrada 27).
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy

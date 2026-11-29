@@ -38,6 +38,9 @@ jobs:
           distribution: temurin
           cache: gradle
 
+      - name: Espejo de Maven Central (evita los 429)
+        run: mkdir -p ~/.gradle/init.d && cp .github/videoprime/central-mirror.gradle ~/.gradle/init.d/
+
       - name: Probar YouTube y Twitch de verdad
         id: smoke
         continue-on-error: true
