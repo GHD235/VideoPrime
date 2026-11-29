@@ -2234,6 +2234,14 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   cierra: `VideoDetailFragment.onBackPressed` → `MainPlayerUi.closeQualityPanel`). Se quita al momento al ir a la
   ventana flotante (`hidePlayerControlsNow`), al acabar el vídeo (antes de la cuenta atrás) y con otro vídeo. Borrada
   `QualitySheet.kt`. `SmoothQuality` apunta también en logcat (etiqueta `PulsePlayQuality`).
+  Comprobado "de verdad": (a) `AdaptiveQualityTest` (selección adaptativa REAL de ExoPlayer con los valores de
+  `PlayerHelper.QUALITY_*` y un reloj de prueba; `app/src/test/java/android/text/TextUtils.java` es un sustituto JVM de
+  los 2 métodos que llama ExoPlayer): empieza en 2160p, con 40 s de búfer no baja aunque la red caiga a 3 Mbit/s, con
+  5 s y 8 Mbit/s baja a 1080p, y con 2 Mbit/s baja a 480p y vuelve a 2160p en cuanto hay red. (b) Con red real
+  (prueba temporal del extractor, no se sube): en dQw4w9WgXcQ y aqz-KE-bpKQ (4K60) los manifiestos de TODAS las
+  resoluciones solo de vídeo se crean bien con `indexRange` (16/16 y 18/18); el juego VP9 de Big Buck Bunny sería
+  2160p60/1440p60/1080p60/720p60/480p. El emulador API 35 sin aceleración no llegó a reproducir (system_server se
+  reiniciaba); la reproducción en sí queda para el móvil (registro "quality …").
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy

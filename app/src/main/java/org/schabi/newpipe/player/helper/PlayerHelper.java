@@ -314,11 +314,18 @@ public final class PlayerHelper {
     @NonNull
     public static ExoTrackSelection.Factory getQualitySelector() {
         return new AdaptiveTrackSelection.Factory(
-                1000,
-                15_000,
+                QUALITY_INCREASE_AFTER_MS,
+                QUALITY_DECREASE_BELOW_MS,
                 AdaptiveTrackSelection.DEFAULT_MIN_DURATION_TO_RETAIN_AFTER_DISCARD_MS,
-                0.85f);
+                QUALITY_BANDWIDTH_FRACTION);
     }
+
+    /** PulsePlay: buffered time needed to go up a quality (see getQualitySelector). */
+    public static final int QUALITY_INCREASE_AFTER_MS = 1000;
+    /** PulsePlay: the quality only goes down with less than this buffered. */
+    public static final int QUALITY_DECREASE_BELOW_MS = 15_000;
+    /** PulsePlay: part of the measured bandwidth a quality may use. */
+    public static final float QUALITY_BANDWIDTH_FRACTION = 0.85f;
 
     @NonNull
     public static CaptionStyleCompat getCaptionStyle(@NonNull final Context context) {
