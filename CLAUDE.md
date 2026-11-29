@@ -2256,6 +2256,13 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   `Player.destroyPlayer` solo tras vídeo) o 30 Mbit/s si nunca se midió. `AdaptiveQualityTest` (5 casos) lo comprueba:
   empieza en 2160p, con 40 s de búfer no baja, con 20 s y 8 Mbit/s baja 2160→1440→1080 y se queda, un hundimiento baja
   1440→1080→720→480 paso a paso, y no sube con 3 s de búfer pero sí con 12 s. Revisado por agente. Sin probar en el móvil.
+- 2026-11-29 (200): Fotos del coche: en las listas las portadas salen bien (CarArt), pero al sonar (pantalla del
+  reproductor y tarjeta del inicio de Android Auto) la portada salía estrecha con bandas rojas a los lados. Causa:
+  `CoilHelper.loadScaledDownThumbnail` (de NewPipe; da `Player.currentThumbnail`, de donde salen la sesión multimedia,
+  la notificación y la pantalla de bloqueo) calculaba el alto dividiendo enteros: `alto / (ancho / 550)`; con las
+  miniaturas grandes de `BestThumbnail` (1280x720) eso es 720 / 2 = 360 → 550x360 (o 704x720 en otras densidades): la
+  imagen 16:9 quedaba aplastada, `CoverArt.squareIfLetterboxed` ya no veía bandas que recortar y el recorte cuadrado
+  cogía la portada estrecha con trozos de banda. Ahora el alto se calcula con la proporción real.
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy

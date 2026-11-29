@@ -109,14 +109,19 @@ object CoilHelper {
                                     input.width.toFloat()
                                 ).toInt()
 
-                            var newHeight = input.height / (input.width / notificationThumbnailWidth)
-                            val result = input.scale(notificationThumbnailWidth, newHeight)
+                            // PulsePlay: the height keeps the picture's shape. NewPipe divided whole
+                            // numbers (1280 / 704 = 1): a 1280x720 thumbnail became 704x720, a 16:9
+                            // picture squashed almost square (narrow covers with their side bands in
+                            // the car, the notification and the lock screen)
+                            fun heightFor(width: Int) = (input.height.toLong() * width / input.width)
+                                .toInt().coerceAtLeast(1)
+                            val result = input.scale(notificationThumbnailWidth, heightFor(notificationThumbnailWidth))
 
                             return if (result == input || !result.isMutable) {
                                 // create a new mutable bitmap to prevent strange crashes on some
                                 // devices (see #4638)
-                                newHeight = input.height / (input.width / (notificationThumbnailWidth - 1))
-                                input.scale(notificationThumbnailWidth, newHeight)
+                                val width = (notificationThumbnailWidth - 1).coerceAtLeast(1)
+                                input.scale(width, heightFor(width))
                             } else {
                                 result
                             }
