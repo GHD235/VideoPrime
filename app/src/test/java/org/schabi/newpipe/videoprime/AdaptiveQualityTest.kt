@@ -7,7 +7,6 @@ import com.google.android.exoplayer2.Timeline
 import com.google.android.exoplayer2.source.MediaSource
 import com.google.android.exoplayer2.source.TrackGroup
 import com.google.android.exoplayer2.source.chunk.MediaChunkIterator
-import com.google.android.exoplayer2.trackselection.AdaptiveTrackSelection
 import com.google.android.exoplayer2.trackselection.ExoTrackSelection
 import com.google.android.exoplayer2.upstream.BandwidthMeter
 import com.google.android.exoplayer2.upstream.TransferListener
@@ -15,12 +14,12 @@ import com.google.android.exoplayer2.util.Clock
 import com.google.android.exoplayer2.util.HandlerWrapper
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import org.schabi.newpipe.player.helper.PlayerHelper
 
 /**
- * The automatic quality with the app's real settings (PlayerHelper) on ExoPlayer's real adaptive
- * selection: it must start at the top, keep it while the buffer is healthy even if the network
- * dips, go down only when the buffer runs low, and go back up as soon as the network allows.
+ * The automatic quality of the app (SteadyQuality: ExoPlayer's real adaptive selection with the
+ * app's settings): it starts at the top, keeps it while plenty is buffered, adapts ahead of time
+ * ONE step at a time when the network cannot carry it, and only goes back up with a healthy
+ * buffer (no see-saw).
  */
 class AdaptiveQualityTest {
 
@@ -64,23 +63,13 @@ class AdaptiveQualityTest {
 
     private val clock = FakeClock()
 
-    private fun selection(meter: Meter): ExoTrackSelection {
-        // the same values as PlayerHelper.getQualitySelector, with a test clock
-        val factory = AdaptiveTrackSelection.Factory(
-            PlayerHelper.QUALITY_INCREASE_AFTER_MS,
-            PlayerHelper.QUALITY_DECREASE_BELOW_MS,
-            AdaptiveTrackSelection.DEFAULT_MIN_DURATION_TO_RETAIN_AFTER_DISCARD_MS,
-            PlayerHelper.QUALITY_BANDWIDTH_FRACTION,
-            AdaptiveTrackSelection.DEFAULT_BUFFERED_FRACTION_TO_LIVE_EDGE_FOR_QUALITY_INCREASE,
-            clock
-        )
-        return factory.createTrackSelections(
+    private fun selection(meter: Meter): ExoTrackSelection = SteadyQuality.factory(clock)
+        .createTrackSelections(
             arrayOf(ExoTrackSelection.Definition(group, 0, 1, 2, 3, 4)),
             meter,
             MediaSource.MediaPeriodId(Any()),
             Timeline.EMPTY
         )[0]!!
-    }
 
     private fun ExoTrackSelection.update(bufferedSeconds: Int) {
         clock.now += 2_000
@@ -95,43 +84,59 @@ class AdaptiveQualityTest {
 
     private val ExoTrackSelection.height get() = selectedFormat.height
 
-    @Test
-    fun startsAtTheTopWithTheInitialEstimate() {
-        val chosen = selection(Meter(PlayerHelper.INITIAL_BITRATE_ESTIMATE))
+    private fun started(): Pair<Meter, ExoTrackSelection> {
+        val meter = Meter(SteadyQuality.UNKNOWN_NETWORK_ESTIMATE)
+        val chosen = selection(meter)
         chosen.update(0)
-        assertEquals(2160, chosen.height)
+        return meter to chosen
     }
 
     @Test
-    fun keepsTheTopWhileTheBufferIsHealthy() {
-        val meter = Meter(PlayerHelper.INITIAL_BITRATE_ESTIMATE)
-        val chosen = selection(meter)
-        chosen.update(0)
+    fun startsAtTheTop() {
+        assertEquals(2160, started().second.height)
+    }
+
+    @Test
+    fun keepsTheTopWhilePlentyIsBuffered() {
+        val (meter, chosen) = started()
         meter.bitsPerSecond = 3_000_000 // the network dips
-        chosen.update(40) // but 40 s are buffered: no reason to lower the picture
+        chosen.update(40) // 40 s buffered: no reason to lower the picture
         assertEquals(2160, chosen.height)
     }
 
     @Test
-    fun goesDownOnlyWhenTheBufferRunsLow() {
-        val meter = Meter(PlayerHelper.INITIAL_BITRATE_ESTIMATE)
-        val chosen = selection(meter)
-        chosen.update(0)
-        meter.bitsPerSecond = 8_000_000
-        chosen.update(5) // 5 s left and 8 Mbit/s: the highest that fits (85 %) is 1080p
+    fun adaptsAheadOfTimeOneStepAtATime() {
+        val (meter, chosen) = started()
+        meter.bitsPerSecond = 8_000_000 // carries 1080p (75 % = 6 Mbit/s), not 4K
+        chosen.update(20) // still 20 s buffered, but below 25 s: start adapting now
+        assertEquals(1440, chosen.height) // one step, not straight down
+        chosen.update(18)
         assertEquals(1080, chosen.height)
+        chosen.update(16)
+        assertEquals(1080, chosen.height) // the network carries it: it stays
     }
 
     @Test
-    fun goesBackUpAsSoonAsTheNetworkAllows() {
-        val meter = Meter(PlayerHelper.INITIAL_BITRATE_ESTIMATE)
-        val chosen = selection(meter)
-        chosen.update(0)
-        meter.bitsPerSecond = 2_000_000
-        chosen.update(4)
+    fun aCollapseGoesDownStepByStep() {
+        val (meter, chosen) = started()
+        meter.bitsPerSecond = 1_000_000
+        val heights = (1..4).map {
+            chosen.update(10)
+            chosen.height
+        }
+        assertEquals(listOf(1440, 1080, 720, 480), heights)
+    }
+
+    @Test
+    fun goesBackUpOnlyWithAHealthyBuffer() {
+        val (meter, chosen) = started()
+        meter.bitsPerSecond = 1_000_000
+        repeat(4) { chosen.update(10) }
         assertEquals(480, chosen.height)
         meter.bitsPerSecond = 40_000_000
-        chosen.update(3) // with just a few seconds buffered it climbs back
+        chosen.update(3) // a good moment with little buffered: no jump yet
+        assertEquals(480, chosen.height)
+        chosen.update(12) // 10 s+ buffered and the network carries it: back to the top
         assertEquals(2160, chosen.height)
     }
 }

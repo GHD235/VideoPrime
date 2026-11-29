@@ -2246,6 +2246,16 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   GitHub). Ahora los workflows de APK, comprobaciones (app y extractor) y vigilancia copian
   `.github/videoprime/central-mirror.gradle` a `~/.gradle/init.d/` antes de Gradle: el espejo público de Google de
   Maven Central va primero (el mismo init script que se usa en local desde la entrada 27).
+- 2026-11-29 (199): "Baja una vez, hace un lag o corte raro, baja mucho y vuelve a subir, y otra vez". Con la 197 solo
+  bajaba al quedar <15 s de búfer (tarde), saltaba varios escalones de golpe y subía con 1 s de búfer (sube-baja), y
+  cada vídeo empezaba suponiendo 40 Mbit/s (primer tirón). `videoprime/SteadyQuality.kt` (lo devuelve
+  `PlayerHelper.getQualitySelector`): se adelanta (puede bajar con <25 s en el búfer, antes de que se acabe), baja UN
+  escalón por decisión (subclase de `AdaptiveTrackSelection`: `canSelectFormat` acepta también el de justo debajo del
+  actual), solo sube con 10 s de búfer y usa el 75 % del ancho de banda medido (margen); el medidor empieza con la
+  velocidad que tuvo la última vez ESA red (Wi-Fi/datos, prefs `pulseplay_network_speed`, 4-80 Mbit/s; se guarda en
+  `Player.destroyPlayer` solo tras vídeo) o 30 Mbit/s si nunca se midió. `AdaptiveQualityTest` (5 casos) lo comprueba:
+  empieza en 2160p, con 40 s de búfer no baja, con 20 s y 8 Mbit/s baja 2160→1440→1080 y se queda, un hundimiento baja
+  1440→1080→720→480 paso a paso, y no sube con 3 s de búfer pero sí con 12 s. Revisado por agente. Sin probar en el móvil.
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy

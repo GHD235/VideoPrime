@@ -24,7 +24,6 @@ import androidx.preference.PreferenceManager;
 import com.google.android.exoplayer2.PlaybackParameters;
 import com.google.android.exoplayer2.SeekParameters;
 import com.google.android.exoplayer2.source.ProgressiveMediaSource;
-import com.google.android.exoplayer2.trackselection.AdaptiveTrackSelection;
 import com.google.android.exoplayer2.trackselection.ExoTrackSelection;
 import com.google.android.exoplayer2.ui.AspectRatioFrameLayout;
 import com.google.android.exoplayer2.ui.AspectRatioFrameLayout.ResizeMode;
@@ -298,34 +297,16 @@ public final class PlayerHelper {
     }
 
     /**
-     * PulsePlay: the first bandwidth estimate (40 Mbit/s, above a 4K stream): every video
-     * starts at its highest resolution and only goes down if the real network cannot carry it.
-     */
-    public static final long INITIAL_BITRATE_ESTIMATE = 40_000_000L;
-
-    /**
-     * PulsePlay: adaptive quality that always looks for the highest resolution. It goes up
-     * after 1 s of buffer if the network carries it, uses 85 % of the measured bandwidth (70 %
-     * in ExoPlayer) and only goes down while less than 15 s are buffered, i.e. only when the
-     * video would otherwise stop; with a healthy buffer the quality is kept.
+     * PulsePlay: adaptive quality that looks for the highest resolution while staying smooth:
+     * it adapts ahead of time, one step at a time, and goes back up only with a healthy buffer
+     * (see {@link org.schabi.newpipe.videoprime.SteadyQuality}).
      *
      * @return the factory of the adaptive track selection
      */
     @NonNull
     public static ExoTrackSelection.Factory getQualitySelector() {
-        return new AdaptiveTrackSelection.Factory(
-                QUALITY_INCREASE_AFTER_MS,
-                QUALITY_DECREASE_BELOW_MS,
-                AdaptiveTrackSelection.DEFAULT_MIN_DURATION_TO_RETAIN_AFTER_DISCARD_MS,
-                QUALITY_BANDWIDTH_FRACTION);
+        return org.schabi.newpipe.videoprime.SteadyQuality.factory();
     }
-
-    /** PulsePlay: buffered time needed to go up a quality (see getQualitySelector). */
-    public static final int QUALITY_INCREASE_AFTER_MS = 1000;
-    /** PulsePlay: the quality only goes down with less than this buffered. */
-    public static final int QUALITY_DECREASE_BELOW_MS = 15_000;
-    /** PulsePlay: part of the measured bandwidth a quality may use. */
-    public static final float QUALITY_BANDWIDTH_FRACTION = 0.85f;
 
     @NonNull
     public static CaptionStyleCompat getCaptionStyle(@NonNull final Context context) {

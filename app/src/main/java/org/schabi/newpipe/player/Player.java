@@ -234,9 +234,9 @@ public final class Player implements PlaybackListener, Listener {
     /** PulsePlay: the biggest video side the panel shows (see the track selector). */
     private int maxVideoSide = Integer.MAX_VALUE;
     /**
-     * PulsePlay: the bandwidth estimate the quality choice uses. It starts very high, so that a
-     * video starts at its highest resolution; it learns the real network from what is
-     * downloaded and is kept from one video to the next.
+     * PulsePlay: the bandwidth estimate the quality choice uses. It starts from what this kind
+     * of network (Wi-Fi / mobile) did last time, learns from what is downloaded and is kept
+     * from one video to the next (SteadyQuality).
      */
     private final DefaultBandwidthMeter qualityBandwidthMeter;
     /** PulsePlay: one step down when the decoder cannot keep up (dropped frames). */
@@ -342,9 +342,7 @@ public final class Player implements PlaybackListener, Listener {
                 .setForceHighestSupportedBitrate(false)
                 .clearViewportSizeConstraints()
                 .setMaxVideoSize(maxVideoSide, maxVideoSide));
-        qualityBandwidthMeter = new DefaultBandwidthMeter.Builder(context)
-                .setInitialBitrateEstimate(PlayerHelper.INITIAL_BITRATE_ESTIMATE)
-                .build();
+        qualityBandwidthMeter = org.schabi.newpipe.videoprime.SteadyQuality.bandwidthMeter(context);
         smoothQuality = new org.schabi.newpipe.videoprime.SmoothQuality(trackSelector,
                 maxVideoSide);
         // (the data source feeds the meter with what is downloaded: that is how it learns)
@@ -780,6 +778,11 @@ public final class Player implements PlaybackListener, Listener {
         }
         parametersBeforeHold = null; // the next player takes its speed from the settings
         UIs.call(PlayerUi::destroyPlayer);
+        // PulsePlay: the next video (even after closing the app) starts from this network's speed
+        // (only after video: an audio session downloads small pieces and measures too low)
+        if (videoPlayerSelected()) {
+            org.schabi.newpipe.videoprime.SteadyQuality.remember(context, qualityBandwidthMeter);
+        }
 
         if (!exoPlayerIsNull()) {
             simpleExoPlayer.removeListener(this);
