@@ -2263,6 +2263,11 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   miniaturas grandes de `BestThumbnail` (1280x720) eso es 720 / 2 = 360 → 550x360 (o 704x720 en otras densidades): la
   imagen 16:9 quedaba aplastada, `CoverArt.squareIfLetterboxed` ya no veía bandas que recortar y el recorte cuadrado
   cogía la portada estrecha con trozos de banda. Ahora el alto se calcula con la proporción real.
+- 2026-11-29 (201): El usuario mandó la APK de TDT Spain (com.tv.tdtspain 2.34: cerrada, con anuncios y compras) y preguntó
+  si se podía meter dentro de PulsePlay y "trabajar con DRM". Explicado: no se descompila ni se copia una app cerrada y
+  nunca se salta el DRM (pedir licencias imitando su reproductor, sacar claves); vías legales ofrecidas: web oficial en
+  WebView (como en la entrada 43, con sus anuncios y sin el DNS que los bloquea), TDT por antena con sintonizador en red
+  (HDHomeRun) o un botón que abra sus apps. El usuario: "No hagas nada". No volver a proponer la TV salvo que la pida.
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy
