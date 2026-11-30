@@ -1766,6 +1766,10 @@ public final class Player implements PlaybackListener, Listener {
                 reloadPlayQueueManager();
                 break;
             default:
+                if (retryAfterDecoderFailure(error)) {
+                    isCatchableException = true;
+                    break;
+                }
                 // API, remote and renderer errors belong here:
                 onPlaybackShutdown();
                 break;
@@ -1800,18 +1804,58 @@ public final class Player implements PlaybackListener, Listener {
             return false;
         }
         final PlayQueueItem item = playQueue.getItem();
+        if (!firstRetryFor(item.getUrl())) {
+            return false;
+        }
+        // only the service and HTTP code: the address itself carries tokens
+        Log.w(TAG, "HTTP " + code + " from the stream of service " + item.getServiceId()
+                + ": asking for fresh addresses");
+        reloadWithFreshInfo();
+        return true;
+    }
+
+    /**
+     * PulsePlay: once per stream within a few minutes.
+     *
+     * @param key the stream and the kind of retry
+     * @return whether no such retry was made in the last few minutes
+     */
+    private boolean firstRetryFor(@NonNull final String key) {
         final long now = SystemClock.elapsedRealtime();
-        final Long lastRetry = freshAddressRetries.get(item.getUrl());
+        final Long lastRetry = freshAddressRetries.get(key);
         if (lastRetry != null && now - lastRetry < FRESH_ADDRESS_RETRY_MILLIS) {
             return false;
         }
         if (freshAddressRetries.size() > MAX_FRESH_ADDRESS_RETRIES) {
             freshAddressRetries.clear(); // only recent refusals matter (5 minutes)
         }
-        freshAddressRetries.put(item.getUrl(), now);
-        // only the service and HTTP code: the address itself carries tokens
-        Log.w(TAG, "HTTP " + code + " from the stream of service " + item.getServiceId()
-                + ": asking for fresh addresses");
+        freshAddressRetries.put(key, now);
+        return true;
+    }
+
+    /**
+     * PulsePlay: a decoder of the phone that fails in the middle of a stream
+     * ({@code MediaCodec.CodecException} while feeding it, seen with the AAC decoder on
+     * Android 17) is usually a one-off: new decoders and the stream asked again from the same
+     * second play on, instead of stopping everything with an error report. A second failure of
+     * the same stream within a few minutes stops as before.
+     *
+     * @param error the playback error
+     * @return whether a fresh attempt was started
+     */
+    private boolean retryAfterDecoderFailure(@NonNull final PlaybackException error) {
+        if (error.errorCode != PlaybackException.ERROR_CODE_DECODING_FAILED
+                || exoPlayerIsNull() || playQueue == null || playQueue.getItem() == null
+                || !firstRetryFor("decoder:" + playQueue.getItem().getUrl())) {
+            return false;
+        }
+        Log.w(TAG, "Decoder failed in the middle of the stream: starting it again", error);
+        reloadWithFreshInfo();
+        return true;
+    }
+
+    /** PulsePlay: the stream (and the next two) asked again, playing on from the same second. */
+    private void reloadWithFreshInfo() {
         // the next songs too: the one that failed may be the next one, prepared in advance
         for (int i = playQueue.getIndex(); i <= playQueue.getIndex() + 2; i++) {
             final PlayQueueItem queued = playQueue.getItem(i);
@@ -1823,7 +1867,6 @@ public final class Player implements PlaybackListener, Listener {
         setRecovery();
         reloadPlayQueueManager();
         onBuffering();
-        return true;
     }
 
     /*

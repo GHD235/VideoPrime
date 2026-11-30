@@ -2278,6 +2278,14 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   solo si ni el mínimo cabe) en `SheetButton`, botones de la tarjeta de versión nueva, cuenta atrás del final y chips de
   la cola; `VideoPrimeChip` y chips de colas del reproductor de música con `maxLines = 1`. Revisado: títulos de listas,
   menús y página del vídeo ya iban a 1-2 líneas con "…"; los botones de error son de ancho completo (se dejan).
+- 2026-11-30 (203): Informe del usuario (POCO, Android 17): `ERROR_CODE_DECODING_FAILED`, `MediaCodec$CodecException` en
+  `queueInputBuffer` del descodificador AAC `c2.android.aac.decoder` (pista 140, 44,1 kHz) a mitad de x9PEGvdzxHQ; antes
+  paraba todo con informe de error. Ahora `Player.retryAfterDecoderFailure`: un fallo de descodificación a mitad del
+  vídeo vuelve a pedir el vídeo (y los 2 siguientes, sin caché) y sigue desde el mismo segundo con descodificadores nuevos,
+  una vez por vídeo cada 5 min (`firstRetryFor`, comparte el mapa con los 403); si vuelve a fallar, se para como antes.
+  `retryWithFreshAddresses` y este comparten `reloadWithFreshInfo`. Sin probar en el móvil. Si se repite a menudo en el
+  mismo vídeo: mirar si es OTF (recién subido) o probar la cola de MediaCodec síncrona
+  (`forceDisableMediaCodecAsynchronousQueueing`).
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy
