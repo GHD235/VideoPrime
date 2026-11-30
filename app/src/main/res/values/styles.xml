@@ -197,6 +197,11 @@
         <item name="android:textColor">@color/videoprime_chip_text</item>
         <item name="android:textSize">14sp</item>
         <item name="android:textStyle">bold</item>
+        <!-- PulsePlay: one line that shrinks to fit, never a second line cut by the 40 dp -->
+        <item name="android:maxLines">1</item>
+        <item name="autoSizeTextType">uniform</item>
+        <item name="autoSizeMinTextSize">11sp</item>
+        <item name="autoSizeMaxTextSize">14sp</item>
     </style>
 
     <!-- VideoPrime: a rounded drop-down field -->

@@ -254,8 +254,9 @@ class PlayerEndCountdown(private val player: Player, private val root: ViewGroup
                                 .clickable { onPlay(first) }
                                 .padding(horizontal = 20.dp, vertical = 12.dp)
                         ) {
-                            Text(
+                            FitText(
                                 stringResource(R.string.pulseplay_end_watch_now),
+                                14.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White
                             )
@@ -317,7 +318,7 @@ class PlayerEndCountdown(private val player: Player, private val root: ViewGroup
                 .clickable(onClick = onClick)
                 .padding(horizontal = 18.dp, vertical = 12.dp)
         ) {
-            Text(text, fontWeight = FontWeight.SemiBold, color = Color.White)
+            FitText(text, 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
         }
     }
 

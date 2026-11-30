@@ -2268,6 +2268,16 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   nunca se salta el DRM (pedir licencias imitando su reproductor, sacar claves); vías legales ofrecidas: web oficial en
   WebView (como en la entrada 43, con sus anuncios y sin el DNS que los bloquea), TDT por antena con sintonizador en red
   (HDHomeRun) o un botón que abra sus apps. El usuario: "No hagas nada". No volver a proponer la TV salvo que la pida.
+- 2026-11-30 (202): Foto del canal: "Reproducir todo"/"Segundo plano" se partían en dos líneas, el nombre del canal se
+  cortaba y "283 mil suscriptores" ocupaba dos. Textos de botones a UNA línea que encoge para caber junto a su icono:
+  `playlist_control.xml` (las dos píldoras: auto-size 11-15 sp, alto 22 dp, relleno 10 dp; Aleatorio 1 línea; vale
+  para canal, listas de YouTube, listas locales e historial), cabecera del canal (`fragment_channel.xml`: nombre 12-16
+  sp, suscriptores 10-12 sp en una línea, botón Suscribirse 1 línea; en pantallas anchas `styleWideHeader` usa
+  `TextViewCompat` 16-26 / 11-14 sp porque con auto-size `setTextSize` no hace nada), chips de Descargar
+  (`VideoPrimeRadioChip`, 11-14 sp). Compose: `videoprime/FitText.kt` (Text con `TextAutoSize.StepBased`, 1 línea, "…"
+  solo si ni el mínimo cabe) en `SheetButton`, botones de la tarjeta de versión nueva, cuenta atrás del final y chips de
+  la cola; `VideoPrimeChip` y chips de colas del reproductor de música con `maxLines = 1`. Revisado: títulos de listas,
+  menús y página del vídeo ya iban a 1-2 líneas con "…"; los botones de error son de ancho completo (se dejan).
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy

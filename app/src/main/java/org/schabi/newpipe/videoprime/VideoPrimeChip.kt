@@ -33,7 +33,7 @@ fun VideoPrimeChip(
         selected = selected,
         onClick = onClick,
         label = {
-            Text(label, fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold)
+            Text(label, fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold, maxLines = 1)
         },
         leadingIcon = dot?.let {
             {

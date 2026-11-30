@@ -26,6 +26,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.content.res.AppCompatResources;
 import androidx.core.view.MenuProvider;
+import androidx.core.widget.TextViewCompat;
 import androidx.preference.PreferenceManager;
 
 import com.evernote.android.state.State;
@@ -692,11 +693,15 @@ public class ChannelFragment extends BaseStateFragment<ChannelInfo>
                 DeviceUtils.dpToPx(2, context), DeviceUtils.dpToPx(2, context),
                 DeviceUtils.dpToPx(2, context));
 
-        binding.channelTitleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 26);
+        // the name and the subscriber count shrink to fit their line (setTextSize does nothing
+        // while auto-size is on)
+        TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(binding.channelTitleView,
+                16, 26, 1, TypedValue.COMPLEX_UNIT_SP);
         binding.channelTitleView.setTypeface(binding.channelTitleView.getTypeface(),
                 android.graphics.Typeface.BOLD);
         binding.channelTitleView.setTextColor(Color.WHITE);
-        binding.channelSubscriberView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(binding.channelSubscriberView,
+                11, 14, 1, TypedValue.COMPLEX_UNIT_SP);
         binding.channelSubscriberView.setTextColor(Color.parseColor("#B3FFFFFF"));
         final int start = DeviceUtils.dpToPx(20, context);
         for (final View v : new View[]{binding.channelTitleView,

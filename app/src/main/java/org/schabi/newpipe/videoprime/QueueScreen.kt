@@ -431,7 +431,7 @@ private fun Chip(text: String, icon: Int?, filled: Boolean, accent: Color, onCli
         if (icon != null) {
             Icon(painterResource(icon), contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
         }
-        Text(text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+        FitText(text, 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
     }
 }
 

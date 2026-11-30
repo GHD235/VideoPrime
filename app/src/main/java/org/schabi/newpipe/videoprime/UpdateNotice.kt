@@ -195,9 +195,9 @@ object UpdateNotice {
                         .clickable(onClick = onUpdate),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
+                    FitText(
                         stringResource(R.string.pulseplay_update_now),
-                        fontSize = 17.sp,
+                        17.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
                     )
@@ -212,9 +212,9 @@ object UpdateNotice {
                         .clickable(onClick = onLater),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
+                    FitText(
                         stringResource(R.string.pulseplay_update_later),
-                        fontSize = 16.sp,
+                        16.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = VideoPrimeColors.DarkText
                     )

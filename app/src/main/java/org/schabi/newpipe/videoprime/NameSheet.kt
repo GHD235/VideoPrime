@@ -109,7 +109,7 @@ fun SheetButton(colors: SheetColors, text: String, enabled: Boolean = true, onCl
             .fillMaxWidth()
             .height(52.dp)
     ) {
-        Text(text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        FitText(text, 16.sp, fontWeight = FontWeight.Bold)
     }
 }
 

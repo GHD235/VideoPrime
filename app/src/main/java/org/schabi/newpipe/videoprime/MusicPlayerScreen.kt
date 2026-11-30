@@ -526,7 +526,8 @@ private fun Chip(label: String, active: Boolean, onClick: () -> Unit) {
             label,
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
-            color = if (active) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface
+            color = if (active) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface,
+            maxLines = 1
         )
     }
 }

@@ -21,11 +21,16 @@
         android:background="@drawable/videoprime_pill_primary"
         android:clickable="true"
         android:focusable="true"
-        android:gravity="center">
+        android:gravity="center"
+        android:paddingHorizontal="10dp">
 
         <org.schabi.newpipe.views.NewPipeTextView
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_height="22dp"
+            android:maxLines="1"
+            app:autoSizeMaxTextSize="15sp"
+            app:autoSizeMinTextSize="11sp"
+            app:autoSizeTextType="uniform"
             android:drawableStart="@drawable/ic_play_arrow"
             android:drawablePadding="6dp"
             android:drawableTint="@android:color/white"
@@ -45,11 +50,16 @@
         android:background="@drawable/videoprime_pill_tonal"
         android:clickable="true"
         android:focusable="true"
-        android:gravity="center">
+        android:gravity="center"
+        android:paddingHorizontal="10dp">
 
         <org.schabi.newpipe.views.NewPipeTextView
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_height="22dp"
+            android:maxLines="1"
+            app:autoSizeMaxTextSize="15sp"
+            app:autoSizeMinTextSize="11sp"
+            app:autoSizeTextType="uniform"
             android:drawableStart="@drawable/ic_headset"
             android:drawablePadding="6dp"
             android:drawableTint="?attr/colorAccent"
@@ -99,6 +109,7 @@
             android:drawablePadding="6dp"
             android:drawableTint="?attr/colorAccent"
             android:gravity="center_vertical"
+            android:maxLines="1"
             android:text="@string/music_shuffle"
             android:textColor="?attr/colorAccent"
             android:textSize="15sp"
