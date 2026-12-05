@@ -2286,6 +2286,11 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   `retryWithFreshAddresses` y este comparten `reloadWithFreshInfo`. Sin probar en el móvil. Si se repite a menudo en el
   mismo vídeo: mirar si es OTF (recién subido) o probar la cola de MediaCodec síncrona
   (`forceDisableMediaCodecAsynchronousQueueing`).
+- 2026-12-05 (204): Segundo informe igual que el de la 203 (hoQmSA6MRAk, POCO Android 17, `c2.android.aac.decoder`,
+  `CodecException` en `queueInputBuffer` vía `AsynchronousMediaCodecBufferEnqueuer`): el reintento no basta, es
+  sistemático. En Android 17+ (API 37) `Player` llama a `forceDisableMediaCodecAsynchronousQueueing()` (los
+  descodificadores se alimentan en el hilo del reproductor, como antes de Android 12; arreglo conocido de ExoPlayer para
+  este fallo). El reintento de la 203 se queda. Sin probar en el móvil.
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy

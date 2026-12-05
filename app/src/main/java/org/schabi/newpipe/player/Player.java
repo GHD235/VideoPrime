@@ -55,6 +55,7 @@ import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.media.AudioManager;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -365,6 +366,12 @@ public final class Player implements PlaybackListener, Listener {
                 prefs.getBoolean(
                         context.getString(
                                 R.string.use_exoplayer_decoder_fallback_key), false));
+        // PulsePlay: on Android 17 the AAC decoder (c2.android.aac.decoder) throws a
+        // CodecException in queueInputBuffer when fed through ExoPlayer's asynchronous queue
+        // (reports on x9PEGvdzxHQ and hoQmSA6MRAk). Feed the decoders synchronously there.
+        if (Build.VERSION.SDK_INT >= 37) {
+            renderFactory.forceDisableMediaCodecAsynchronousQueueing();
+        }
 
         videoResolver = new VideoPlaybackResolver(context, dataSource, getQualityResolver());
         audioResolver = new AudioPlaybackResolver(context, dataSource);
