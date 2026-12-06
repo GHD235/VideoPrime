@@ -2306,6 +2306,13 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   `MainActivity.onResume` → `showMiniPlayerIfPlaying`: con reproductor abierto añade la página si falta y manda el evento
   (una página oculta vuelve a mini reproductor); si no está enlazado, vuelve a registrar el receptor y a enlazar
   (`tryBindIfNeeded`, que al conectar manda el evento). Sin probar en el móvil.
+- 2026-12-06 (208): Ordenar las listas de Biblioteca → Tus listas (petición del usuario). Botón "Ordenar" junto al
+  título (con 2 listas o más): en ese modo cada portada lleva flechas ◀ ▶ (mover antes/después; nada se abre ni hay
+  pulsación larga) y el botón pasa a "Hecho" en violeta. El orden se va construyendo en memoria (`LibraryFragment.reorder`)
+  y al pulsar "Hecho" (o al salir de la pantalla, `onPause`) se escribe `display_index` 0, 1, 2… en `playlists` y
+  `remote_playlists` en una transacción (las propias y las guardadas de YouTube se ordenan juntas, como ya se mostraban);
+  una lista nueva entra con -1 y sale la primera, como antes. El orden es de cada aparato: la sincronización no lleva
+  `display_index` (añadirlo cambiaría el contenido de todos los elementos `plist`/`rplist`). Sin probar en el móvil.
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy

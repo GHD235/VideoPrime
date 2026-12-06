@@ -39,6 +39,12 @@ class LibraryFragment : Fragment() {
     private val disposables = CompositeDisposable()
     private var state by mutableStateOf(LibraryState())
 
+    /** While reordering: the order being built (saved with "Done"), else null. */
+    private var reorder by mutableStateOf<List<LibraryPlaylist>?>(null)
+
+    /** The order just saved, applied to database emissions until the write has finished. */
+    private var pendingOrder: List<String>? = null
+
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
@@ -53,9 +59,16 @@ class LibraryFragment : Fragment() {
             onQueues = { QueuesFragment.open(fm()) },
             onHistory = { NavigationHelper.openStatisticFragment(fm()) },
             onOpen = ::open,
-            onMore = ::showMenu
+            onMore = ::showMenu,
+            onReorder = { reorder = state.playlists },
+            onReorderDone = ::saveOrder,
+            onMove = ::move
         )
-        setContent { VideoPrimeTheme(dark = dark) { LibraryScreen(state, actions) } }
+        setContent {
+            val order = reorder
+            val shown = if (order == null) state else state.copy(playlists = order, reordering = true)
+            VideoPrimeTheme(dark = dark) { LibraryScreen(shown, actions) }
+        }
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -75,7 +88,14 @@ class LibraryFragment : Fragment() {
                 .subscribeOn(Schedulers.io())
                 .observeOn(AndroidSchedulers.mainThread())
                 .subscribe(
-                    { playlists -> state = LibraryState(loading = false, playlists = playlists) },
+                    { playlists ->
+                        state = LibraryState(
+                            loading = false,
+                            playlists = pendingOrder?.let { inOrder(playlists, it) } ?: playlists
+                        )
+                        // while reordering, follow deletions, new playlists and renames
+                        reorder?.let { order -> reorder = inOrder(playlists, order.map(::keyOf)) }
+                    },
                     { state = state.copy(loading = false) }
                 )
         )
@@ -99,6 +119,12 @@ class LibraryFragment : Fragment() {
                     { }
                 )
         )
+    }
+
+    override fun onPause() {
+        // leaving the screen while reordering keeps what the user did
+        if (reorder != null) saveOrder()
+        super.onPause()
     }
 
     override fun onDestroyView() {
@@ -152,6 +178,54 @@ class LibraryFragment : Fragment() {
             items += entry.displayIndex to playlist.copy(offline = isOffline(playlist, offline))
         }
         return items.sortedBy { it.first }.map { it.second }
+    }
+
+    private fun keyOf(playlist: LibraryPlaylist) = (if (playlist.isRemote) "r" else "l") + playlist.id
+
+    /** [playlists] in the order of [keys]; ones not in it (new) go first, as new ones do. */
+    private fun inOrder(playlists: List<LibraryPlaylist>, keys: List<String>): List<LibraryPlaylist> {
+        val position = keys.withIndex().associate { (index, key) -> key to index }
+        return playlists.sortedBy { position[keyOf(it)] ?: -1 }
+    }
+
+    private fun move(playlist: LibraryPlaylist, delta: Int) {
+        val list = reorder?.toMutableList() ?: return
+        val from = list.indexOfFirst { it.isRemote == playlist.isRemote && it.id == playlist.id }
+        val to = from + delta
+        if (from < 0 || to !in list.indices) return
+        list.add(to, list.removeAt(from))
+        reorder = list
+    }
+
+    /**
+     * Writes the new order (display_index 0, 1, 2… across the user's and the saved playlists) in
+     * one transaction. A playlist created meanwhile keeps -1 and shows first, as new ones do.
+     */
+    private fun saveOrder() {
+        val order = reorder ?: return
+        reorder = null
+        // show it right away; emissions read before the write would bring the old order back,
+        // so they are put in this order until the write has finished
+        val keys = order.map(::keyOf)
+        pendingOrder = keys
+        state = state.copy(playlists = inOrder(state.playlists, keys))
+        val database = NewPipeDatabase.getInstance(requireContext().applicationContext)
+        // not tied to the view: saving from onPause must not be cancelled by onDestroyView
+        @Suppress("CheckResult")
+        Completable.fromAction {
+            database.runInTransaction {
+                val db = database.openHelper.writableDatabase
+                order.forEachIndexed { index, playlist ->
+                    val table = if (playlist.isRemote) "remote_playlists" else "playlists"
+                    db.execSQL(
+                        "UPDATE $table SET display_index = ? WHERE uid = ?",
+                        arrayOf<Any?>(index.toLong(), playlist.id)
+                    )
+                }
+            }
+        }
+            .subscribeOn(Schedulers.io())
+            .subscribe({ }, { })
     }
 
     private fun isOffline(playlist: LibraryPlaylist, index: OfflineMusic.Index): Boolean {

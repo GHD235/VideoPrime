@@ -886,6 +886,11 @@
     <string name="nav_live">Live</string>
     <string name="nav_library">Library</string>
     <string name="library_playlists">Your playlists</string>
+    <string name="library_reorder">Reorder</string>
+    <string name="library_reorder_done">Done</string>
+    <string name="library_reorder_hint">Use the arrows to move each playlist earlier or later</string>
+    <string name="library_move_earlier">Move earlier</string>
+    <string name="library_move_later">Move later</string>
     <string name="search_music_no_songs">No songs found, showing music videos</string>
     <!-- VideoPrime: home -->
     <string name="home_live_now">Live now</string>

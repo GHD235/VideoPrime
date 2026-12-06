@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -60,7 +61,9 @@ data class LibraryPlaylist(
 
 data class LibraryState(
     val loading: Boolean = true,
-    val playlists: List<LibraryPlaylist> = emptyList()
+    val playlists: List<LibraryPlaylist> = emptyList(),
+    /** The user is changing the playlists' order: arrows on the cards, nothing opens. */
+    val reordering: Boolean = false
 )
 
 class LibraryActions(
@@ -69,7 +72,11 @@ class LibraryActions(
     val onQueues: () -> Unit,
     val onHistory: () -> Unit,
     val onOpen: (LibraryPlaylist) -> Unit,
-    val onMore: (LibraryPlaylist) -> Unit
+    val onMore: (LibraryPlaylist) -> Unit,
+    val onReorder: () -> Unit,
+    val onReorderDone: () -> Unit,
+    /** Moves a playlist one place earlier (-1) or later (+1) while reordering. */
+    val onMove: (LibraryPlaylist, Int) -> Unit
 )
 
 /**
@@ -96,12 +103,27 @@ fun LibraryScreen(state: LibraryState, actions: LibraryActions) {
             }
         }
         item(key = "title", span = { GridItemSpan(maxLineSpan) }) {
-            Text(
-                stringResource(R.string.library_playlists),
-                fontSize = 18.sp,
-                fontWeight = FontWeight.ExtraBold,
-                modifier = Modifier.padding(top = 10.dp)
-            )
+            Column(Modifier.padding(top = 10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        stringResource(R.string.library_playlists),
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (state.reordering || (!state.loading && state.playlists.size >= 2)) {
+                        ReorderButton(state.reordering, actions)
+                    }
+                }
+                if (state.reordering) {
+                    Text(
+                        stringResource(R.string.library_reorder_hint),
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
+            }
         }
         when {
             state.loading -> item(key = "loading", span = { GridItemSpan(maxLineSpan) }) {
@@ -122,8 +144,15 @@ fun LibraryScreen(state: LibraryState, actions: LibraryActions) {
                 )
             }
 
-            else -> items(state.playlists, key = { (if (it.isRemote) "r" else "l") + it.id }) {
-                PlaylistCard(it, actions)
+            else -> itemsIndexed(state.playlists, key = { _, it -> (if (it.isRemote) "r" else "l") + it.id }) { index, it ->
+                PlaylistCard(
+                    playlist = it,
+                    actions = actions,
+                    reordering = state.reordering,
+                    first = index == 0,
+                    last = index == state.playlists.lastIndex,
+                    modifier = Modifier.animateItem()
+                )
             }
         }
     }
@@ -164,16 +193,86 @@ private fun Shortcut(icon: Int, label: Int, onClick: () -> Unit) {
     }
 }
 
+/** "Reorder" (or "Done", in violet = on, while reordering) next to the playlists' title. */
+@Composable
+private fun ReorderButton(reordering: Boolean, actions: LibraryActions) {
+    val shape = RoundedCornerShape(50)
+    Row(
+        modifier = Modifier
+            .clip(shape)
+            .focusRing(shape)
+            .background(if (reordering) VideoPrimeColors.Accent else MaterialTheme.colorScheme.surfaceContainerHigh)
+            .clickable(onClick = if (reordering) actions.onReorderDone else actions.onReorder)
+            .padding(horizontal = 14.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        val content = if (reordering) Color.White else MaterialTheme.colorScheme.onSurface
+        Icon(
+            painterResource(if (reordering) R.drawable.ic_done else R.drawable.ic_sort),
+            contentDescription = null,
+            tint = content,
+            modifier = Modifier.size(18.dp)
+        )
+        Text(
+            stringResource(if (reordering) R.string.library_reorder_done else R.string.library_reorder),
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = content,
+            maxLines = 1,
+            modifier = Modifier.padding(start = 6.dp)
+        )
+    }
+}
+
+/** A round arrow over the cover while reordering; [left] points back (earlier). */
+@Composable
+private fun MoveArrow(left: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(44.dp)
+            .clip(CircleShape)
+            .focusRing(CircleShape)
+            .background(Color(0xCC000000))
+            .clickable { if (enabled) onClick() }, // stays focusable: the remote keeps its place at the ends
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            painterResource(R.drawable.pulseplay_chevron),
+            contentDescription = stringResource(
+                if (left) R.string.library_move_earlier else R.string.library_move_later
+            ),
+            tint = if (enabled) Color.White else Color.White.copy(alpha = 0.3f),
+            modifier = Modifier
+                .size(28.dp)
+                .rotate(if (left) 180f else 0f)
+        )
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun PlaylistCard(playlist: LibraryPlaylist, actions: LibraryActions) {
+private fun PlaylistCard(
+    playlist: LibraryPlaylist,
+    actions: LibraryActions,
+    reordering: Boolean,
+    first: Boolean,
+    last: Boolean,
+    modifier: Modifier = Modifier
+) {
     Column(
-        modifier = Modifier
+        modifier = modifier
             .clip(RoundedCornerShape(14.dp))
-            .focusRing(RoundedCornerShape(14.dp))
-            .combinedClickable(
-                onClick = { actions.onOpen(playlist) },
-                onLongClick = { actions.onMore(playlist) }
+            .then(
+                if (reordering) {
+                    Modifier
+                } else {
+                    Modifier
+                        .focusRing(RoundedCornerShape(14.dp))
+                        .combinedClickable(
+                            onClick = { actions.onOpen(playlist) },
+                            onLongClick = { actions.onMore(playlist) }
+                        )
+                }
             )
     ) {
         Box(
@@ -184,7 +283,18 @@ private fun PlaylistCard(playlist: LibraryPlaylist, actions: LibraryActions) {
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh)
         ) {
             Cover(playlist.covers)
-            if (playlist.offline) {
+            if (reordering) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color(0x66000000)),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    MoveArrow(left = true, enabled = !first) { actions.onMove(playlist, -1) }
+                    MoveArrow(left = false, enabled = !last) { actions.onMove(playlist, 1) }
+                }
+            } else if (playlist.offline) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)

@@ -850,6 +850,11 @@
     <string name="nav_live">Directos</string>
     <string name="nav_library">Biblioteca</string>
     <string name="library_playlists">Tus listas</string>
+    <string name="library_reorder">Ordenar</string>
+    <string name="library_reorder_done">Hecho</string>
+    <string name="library_reorder_hint">Usa las flechas para mover cada lista antes o después</string>
+    <string name="library_move_earlier">Mover antes</string>
+    <string name="library_move_later">Mover después</string>
     <string name="search_music_no_songs">No hay canciones; se muestran los vídeos musicales</string>
     <!-- VideoPrime: home -->
     <string name="home_live_now">En directo ahora</string>
