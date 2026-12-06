@@ -2325,6 +2325,11 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   (cloudfront bloqueado por el proxy). Quitar trozos de la lista no es seguro (descuadra la numeración de los trozos o,
   con `#EXT-X-GAP`, ExoPlayer 2.19 no carga nada y se queda cargando): pedido al usuario si es al empezar, en mitad, la
   pantalla morada de "pausa publicitaria" del streamer o en VOD. Sonda: `scratchpad/twitch/probe.py` (no se sube).
+- 2026-12-06 (210): Vídeos +18 de YouTube: el usuario pidió poder verlos. Sin cuenta es imposible (entrada 209) y no se
+  usa cuenta de Google. En el aviso de error, si el vídeo tiene restricción de edad (`AgeRestrictedContentException` en
+  las trazas de `ErrorInfo`) y es de YouTube, el botón "Abrir en el navegador" pasa a ser "Abrir en YouTube"
+  (`ErrorPanelHelper`, `pulseplay_open_in_youtube`): lo abre en la app de YouTube (móvil o la de la tele, con paquete
+  fijo para que no vuelva a PulsePlay, que también abre enlaces de YouTube); si no está instalada, el navegador.
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy

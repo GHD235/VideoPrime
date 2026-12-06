@@ -85,14 +85,38 @@ class ErrorPanelHelper(
             errorRetryButton.isVisible = retryShouldBeShown
         }
 
-        if (errorInfo.openInBrowserUrl != null) {
+        val openUrl = errorInfo.openInBrowserUrl
+        if (openUrl != null) {
             errorOpenInBrowserButton.isVisible = true
+            // PulsePlay: an age-restricted YouTube video can only be watched signed in, so it
+            // goes to the YouTube app (where the user has their account); browser as fallback
+            val toYoutubeApp = isAgeRestricted(errorInfo) && isYoutubeUrl(openUrl)
+            errorOpenInBrowserButton.setText(
+                if (toYoutubeApp) R.string.pulseplay_open_in_youtube else R.string.open_in_browser
+            )
             errorOpenInBrowserButton.setOnClickListener {
-                ShareUtils.openUrlInBrowser(context, errorInfo.openInBrowserUrl)
+                if (!toYoutubeApp || !openInYoutubeApp(openUrl)) {
+                    ShareUtils.openUrlInBrowser(context, openUrl)
+                }
             }
         }
 
         setRootVisible()
+    }
+
+    private fun isAgeRestricted(errorInfo: ErrorInfo): Boolean = errorInfo.stackTraces.any { it.contains(AGE_RESTRICTED_EXCEPTION) }
+
+    private fun isYoutubeUrl(url: String): Boolean {
+        val host = android.net.Uri.parse(url).host?.lowercase() ?: return false
+        return host == "youtu.be" || host == "youtube.com" || host.endsWith(".youtube.com")
+    }
+
+    // the phone/tablet app first, then the TV one
+    private fun openInYoutubeApp(url: String): Boolean = YOUTUBE_PACKAGES.any { pkg ->
+        val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))
+            .setPackage(pkg)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        ShareUtils.tryOpenIntentInApp(context, intent)
     }
 
     /**
@@ -137,5 +161,9 @@ class ErrorPanelHelper(
     companion object {
         val TAG: String = ErrorPanelHelper::class.simpleName!!
         val DEBUG: Boolean = MainActivity.DEBUG
+        private const val AGE_RESTRICTED_EXCEPTION =
+            "org.schabi.newpipe.extractor.exceptions.AgeRestrictedContentException"
+        private val YOUTUBE_PACKAGES =
+            listOf("com.google.android.youtube", "com.google.android.youtube.tv")
     }
 }

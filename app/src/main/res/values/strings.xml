@@ -1209,4 +1209,5 @@
     <string name="pulseplay_quality_auto_hint">The highest that plays smoothly</string>
     <string name="pulseplay_quality_auto_now">Now %1$s · the highest that plays smoothly</string>
     <string name="pulseplay_quality_auto_short">Auto · %1$s</string>
+    <string name="pulseplay_open_in_youtube">Open in YouTube</string>
 </resources>

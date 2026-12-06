@@ -1183,4 +1183,5 @@
     <string name="pulseplay_quality_auto_hint">La máxima que vaya fluida</string>
     <string name="pulseplay_quality_auto_now">Ahora %1$s · la máxima que vaya fluida</string>
     <string name="pulseplay_quality_auto_short">Auto · %1$s</string>
+    <string name="pulseplay_open_in_youtube">Abrir en YouTube</string>
 </resources>
