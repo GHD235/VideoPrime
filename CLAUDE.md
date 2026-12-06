@@ -2313,6 +2313,18 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   `remote_playlists` en una transacción (las propias y las guardadas de YouTube se ordenan juntas, como ya se mostraban);
   una lista nueva entra con -1 y sale la primera, como antes. El orden es de cada aparato: la sincronización no lleva
   `display_index` (añadirlo cambiaría el contenido de todos los elementos `plist`/`rplist`). Sin probar en el móvil.
+- 2026-12-06 (209): Informe del usuario: qQAD-Z7Zs2w daba la pantalla de informe con `ContentNotAvailableException`
+  "LOGIN_REQUIRED: Inicia sesión y confirma tu edad". Desde la entrada 76 YouTube contesta en español y
+  `YoutubeStreamExtractor.checkPlayabilityStatus` solo reconocía textos en inglés (y ni siquiera el actual "Sign in to
+  confirm your age"). Extractor: la restricción de edad se reconoce por el campo `desktopLegacyAgeGateReason` (viene en
+  las dos lenguas) y los demás casos también en español ("un bot", "privado", "pago", "miembros", "país") → la app
+  muestra "Este vídeo tiene restricción de edad" sin botón de informar. Comprobado con red real: ningún cliente sin
+  sesión lo reproduce (VISIONOS, ANDROID_VR, TVHTML5 piden iniciar sesión; los embebidos dan error): no hay arreglo
+  sin cuenta (y no se usa cuenta de Google). Twitch "me salta anuncio": muestra de 20 directos con `playerType: popout`
+  desde el entorno sin ningún trozo de anuncio (`stitched-ad` / título distinto de "live"); los VOD no se pueden mirar
+  (cloudfront bloqueado por el proxy). Quitar trozos de la lista no es seguro (descuadra la numeración de los trozos o,
+  con `#EXT-X-GAP`, ExoPlayer 2.19 no carga nada y se queda cargando): pedido al usuario si es al empezar, en mitad, la
+  pantalla morada de "pausa publicitaria" del streamer o en VOD. Sonda: `scratchpad/twitch/probe.py` (no se sube).
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy
