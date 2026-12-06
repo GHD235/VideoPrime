@@ -31,6 +31,7 @@ import org.schabi.newpipe.R
 import org.schabi.newpipe.database.stream.model.StreamEntity
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamType
+import org.schabi.newpipe.local.dialog.PlaylistDialog
 import org.schabi.newpipe.player.Player
 import org.schabi.newpipe.player.PlayerService
 import org.schabi.newpipe.player.event.PlayerEventListener
@@ -120,7 +121,7 @@ class MusicPlayerActivity : AppCompatActivity(), PlayerEventListener {
             },
             onSleepTimer = ::showSleepTimer,
             onOpenQueue = { startActivity(Intent(this, QueueActivity::class.java)) },
-            onAddToQueue = ::addCurrentToQueue,
+            onAddToPlaylist = ::addCurrentToPlaylist,
             onFavorite = ::toggleFavorite,
             onJump = { index ->
                 player?.playQueue?.let { queue -> queue.getItem(index)?.let { player?.selectQueueItem(it) } }
@@ -170,6 +171,7 @@ class MusicPlayerActivity : AppCompatActivity(), PlayerEventListener {
     override fun onDestroy() {
         player?.removeActivityListener(this)
         favoriteJob?.dispose()
+        playlistJob?.dispose()
         if (bound) unbindService(connection)
         super.onDestroy()
     }
@@ -249,38 +251,17 @@ class MusicPlayerActivity : AppCompatActivity(), PlayerEventListener {
             .show()
     }
 
-    /** Adds what is playing to one of the saved queues. */
-    private fun addCurrentToQueue() {
+    private var playlistJob: Disposable? = null
+
+    /** The button next to the heart: add the song that is playing to one of the user's playlists. */
+    private fun addCurrentToPlaylist() {
         val item = player?.playQueue?.item ?: return
-        val saved = store.load().queues.sortedBy { it.id }
-        if (saved.isEmpty()) {
-            Toast.makeText(this, R.string.queues_empty, Toast.LENGTH_SHORT).show()
-            return
-        }
-        AlertDialog.Builder(this)
-            .setTitle(R.string.downloads_to_queue)
-            .setItems(saved.map { it.name }.toTypedArray()) { _, which ->
-                store.append(
-                    saved[which].id,
-                    listOf(
-                        SavedItem(
-                            serviceId = item.serviceId,
-                            url = item.url,
-                            title = item.title,
-                            uploader = item.uploader,
-                            duration = item.duration,
-                            streamType = item.streamType,
-                            thumbnailUrl = ImageStrategy.choosePreferredImage(item.thumbnails)
-                        )
-                    )
-                )
-                Toast.makeText(
-                    this,
-                    getString(R.string.downloads_added_to_queue, saved[which].name),
-                    Toast.LENGTH_SHORT
-                ).show()
+        playlistJob?.dispose()
+        playlistJob = PlaylistDialog.createCorrespondingDialog(this, listOf(StreamEntity(item))) { dialog ->
+            if (!isFinishing && !supportFragmentManager.isStateSaved) {
+                dialog.show(supportFragmentManager, "PlaylistDialog")
             }
-            .show()
+        }
     }
 
     private fun updateFromQueue(queue: PlayQueue?) {

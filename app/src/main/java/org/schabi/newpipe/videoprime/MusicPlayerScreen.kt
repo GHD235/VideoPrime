@@ -113,7 +113,7 @@ class MusicPlayerActions(
     val onNewQueue: () -> Unit,
     val onSleepTimer: () -> Unit,
     val onOpenQueue: () -> Unit,
-    val onAddToQueue: () -> Unit,
+    val onAddToPlaylist: () -> Unit,
     val onJump: (Int) -> Unit = { },
     val onFavorite: () -> Unit = { }
 )
@@ -322,10 +322,10 @@ private fun TitleRow(state: MusicPlayerState, actions: MusicPlayerActions) {
                 tint = if (state.favorite) FavoriteRed else LocalContentColor.current
             )
         }
-        IconButton(onClick = actions.onAddToQueue) {
+        IconButton(onClick = actions.onAddToPlaylist) {
             Icon(
                 painterResource(R.drawable.ic_playlist_add),
-                contentDescription = stringResource(R.string.downloads_to_queue)
+                contentDescription = stringResource(R.string.add_to_playlist)
             )
         }
     }

@@ -2291,6 +2291,10 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   sistemático. En Android 17+ (API 37) `Player` llama a `forceDisableMediaCodecAsynchronousQueueing()` (los
   descodificadores se alimentan en el hilo del reproductor, como antes de Android 12; arreglo conocido de ExoPlayer para
   este fallo). El reintento de la 203 se queda. Sin probar en el móvil.
+- 2026-12-06 (205): Foto del reproductor de música: el botón junto al corazón (antes "a una cola guardada") ahora es
+  "Añadir a la lista": `MusicPlayerActivity.addCurrentToPlaylist` abre el selector de listas de siempre
+  (`PlaylistDialog.createCorrespondingDialog` → `PlaylistPicker` o crear lista si no hay ninguna) con la canción que
+  suena. Añadir a una cola guardada sigue en la pantalla de la cola. Sin probar en el móvil.
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy
