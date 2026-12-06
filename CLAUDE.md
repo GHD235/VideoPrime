@@ -2300,6 +2300,12 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   `AutoRadio.onStreamStarted` también la arranca cuando empieza la ÚLTIMA canción de una lista o cola en segundo plano/coche
   (antes de eso la lista no se toca; con una lista de YouTube, solo cuando ya se cargaron todas sus páginas, `isComplete`) y devuelve si se encarga de lo que sigue; `Player.updateMetadataWith` solo usa el
   "poner en cola automáticamente" de NewPipe (un relacionado) si la radio no se encarga. Sin probar en el móvil.
+- 2026-12-06 (207): Foto: música sonando (empezada desde el coche) y sin mini reproductor en la app. La comprobación de
+  NewPipe (`openMiniPlayerUponPlayerStarted`) solo corre al crear `MainActivity` y su receptor se da de baja tras la
+  primera vez; un reproductor empezado desde el coche/controles no manda `ACTION_PLAYER_STARTED`. Ahora
+  `MainActivity.onResume` → `showMiniPlayerIfPlaying`: con reproductor abierto añade la página si falta y manda el evento
+  (una página oculta vuelve a mini reproductor); si no está enlazado, vuelve a registrar el receptor y a enlazar
+  (`tryBindIfNeeded`, que al conectar manda el evento). Sin probar en el móvil.
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy

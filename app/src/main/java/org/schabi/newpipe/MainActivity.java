@@ -891,6 +891,9 @@ public class MainActivity extends AppCompatActivity {
         super.onResume();
         recreateIfPending();
         MainPlayerUi.setOpeningAnotherScreen(false);
+        // PulsePlay: something started playing while the app was not looking (from the car, the
+        // notification, a voice search...): the mini player has to be there when coming back
+        showMiniPlayerIfPlaying();
         // PulsePlay: on a TV a new version is offered here (its notification is hardly seen)
         UpdateNotice.offer(this);
         // PulsePlay: on a TV, why the app closed last time (a notification would not be seen)
@@ -1265,6 +1268,23 @@ public class MainActivity extends AppCompatActivity {
             // started popup or background players without opening a stream inside the fragment.
             // Adding it in a collapsed state (only mini player will be visible).
             NavigationHelper.showMiniPlayer(getSupportFragmentManager());
+        }
+    }
+
+    /**
+     * PulsePlay: on every return to the app, show the mini player if something is playing. The
+     * NewPipe check below only runs once, when the activity is created, and a player started from
+     * the car or the media controls sends no "player started" event the app can hear.
+     */
+    private void showMiniPlayerIfPlaying() {
+        if (PlayerHolder.getInstance().isPlayerOpen()) {
+            openMiniPlayerIfMissing();
+            // an existing (hidden) page brings its mini player back on this event
+            NavigationHelper.sendPlayerStartedEvent(this);
+        } else if (broadcastReceiver == null) {
+            openMiniPlayerUponPlayerStarted();
+        } else {
+            PlayerHolder.getInstance().tryBindIfNeeded(this);
         }
     }
 
