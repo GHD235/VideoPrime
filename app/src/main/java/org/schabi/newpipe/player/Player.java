@@ -2467,8 +2467,11 @@ public final class Player implements PlaybackListener, Listener {
             return;
         }
 
-        maybeAutoQueueNextStream(info);
-        AutoRadio.onStreamStarted(this, info);
+        // PulsePlay: the radio (similar songs) goes first; the one-related-video auto queue only
+        // when the radio does not take care of what comes next
+        if (!AutoRadio.onStreamStarted(this, info)) {
+            maybeAutoQueueNextStream(info);
+        }
         applyLoudnessNormalization(info);
 
         loadCurrentThumbnail(info.getThumbnails());

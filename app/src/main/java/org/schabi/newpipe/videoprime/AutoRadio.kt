@@ -20,10 +20,10 @@ import org.schabi.newpipe.player.playqueue.PlayQueue
 import org.schabi.newpipe.player.playqueue.SinglePlayQueue
 
 /**
- * VideoPrime: a single song played as audio (from a search, the car, a voice search) goes on
- * with its YouTube Music radio: about 25 similar songs, of the same artist and others, and more
- * when they run out. Lists and saved queues are never touched; only a queue that started with
- * one song becomes a radio.
+ * VideoPrime: songs played as audio (a single song from a search, the car or a voice search, and
+ * also a playlist or a queue once its last song starts) go on with the YouTube Music radio of the
+ * song playing: about 25 similar songs, of the same artist and others, and more when they run
+ * out. A playlist is never changed before its end: the radio is only added after its last song.
  */
 object AutoRadio {
     private const val TAG = "VideoPrimeRadio"
@@ -39,10 +39,14 @@ object AutoRadio {
     /** The song whose radio was last added: not asked for again (if it brought nothing new). */
     private var lastSeed: String? = null
 
-    /** Called when a stream starts playing (its details are known). */
+    /**
+     * Called when a stream starts playing (its details are known). Returns true when the radio
+     * takes care of what comes after this song (then the player's one-related-video auto queue
+     * is not needed).
+     */
     @JvmStatic
-    fun onStreamStarted(player: Player, info: StreamInfo) {
-        val queue = player.playQueue ?: return
+    fun onStreamStarted(player: Player, info: StreamInfo): Boolean {
+        val queue = player.playQueue ?: return false
         val context = player.context
         val enabled = PreferenceManager.getDefaultSharedPreferences(context)
             .getBoolean(context.getString(R.string.videoprime_auto_radio_key), true)
@@ -50,20 +54,21 @@ object AutoRadio {
             info.serviceId != ServiceList.YouTube.serviceId ||
             info.streamType == StreamType.LIVE_STREAM || info.streamType == StreamType.AUDIO_LIVE_STREAM
         ) {
-            return
+            return false
         }
         val isRadio = radioQueue.get() === queue
-        // only songs: a podcast or a talk sent to the background stays alone
-        val starts = !isRadio && queue.size() == 1 && isSong(info)
+        // only songs: a podcast or a talk sent to the background stays alone. A single song, or
+        // the last song of a playlist or queue, starts the radio
+        val starts = !isRadio && queue.isComplete && queue.index == queue.size() - 1 && isSong(info)
         val runningOut = isRadio && queue.index >= queue.size() - REFILL_WHEN_LEFT && info.url != lastSeed
-        if (!starts && !runningOut) return
+        if (!starts && !runningOut) return isRadio
         if (loading?.isDisposed == false) {
-            if (loadingFor.get() === queue) return
+            if (loadingFor.get() === queue) return true
             loading?.dispose() // a request for a queue that is no longer playing
         }
         // the id first: a song whose id cannot be read leaves nothing marked
         val videoId = runCatching { YoutubeStreamLinkHandlerFactory.getInstance().getId(info.url) }
-            .getOrNull() ?: return
+            .getOrNull() ?: return isRadio
         if (starts) radioQueue = WeakReference(queue)
         lastSeed = info.url
         loadingFor = WeakReference(queue)
@@ -74,6 +79,7 @@ object AutoRadio {
                 { songs -> append(queue, songs) },
                 { Log.w(TAG, "No radio for $videoId", it) }
             )
+        return true
     }
 
     private fun isSong(info: StreamInfo): Boolean = MusicDetector.isSong(info)
