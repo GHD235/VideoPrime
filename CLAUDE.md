@@ -2349,6 +2349,10 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   `PoTokenProviderImpl` nunca se llama); System.gc() (la app no lo llama; el "explicit GC" es del sistema); DiffUtil/
   ListAdapter en las listas de NewPipe (conflictos con upstream, poca ganancia); limitar el scheduler io (riesgo de
   bloqueos); R8 y baseline profile ya estaban (entrada 125). Sin probar en la tele: pedir otro dumpsys.
+- 2026-12-07 (212): Banner de la tele nuevo (elegido "D3 · Latido" de https://claude.ai/artifact/WRM95HNn2bcKAP75XWEJm6):
+  degradado #4F46E5→#A21CAF, línea de pulso cian tipo electro arriba y abajo, tarjeta de cristal con el logo y
+  "PulsePlay" en Plus Jakarta Sans 800. `newpipe_tv_banner.png` en mipmap-xhdpi (320x180), xxhdpi (480x270) y xxxhdpi
+  (640x360). Generador: `scratchpad/banner/render.js` (Playwright, fuente incrustada en base64; no se sube).
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy
