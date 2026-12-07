@@ -1,18 +1,18 @@
 package org.schabi.newpipe
 
-import android.app.ActivityManager
 import android.app.Application
+import android.content.ComponentCallbacks2
 import android.content.Context
 import android.util.Log
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.getSystemService
 import androidx.preference.PreferenceManager
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.disk.DiskCache
+import coil3.imageLoader
+import coil3.memory.MemoryCache
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
-import coil3.request.allowRgb565
 import coil3.request.crossfade
 import coil3.util.DebugLogger
 import com.jakewharton.processphoenix.ProcessPhoenix
@@ -41,6 +41,7 @@ import org.schabi.newpipe.ktx.hasAssignableCause
 import org.schabi.newpipe.settings.NewPipeSettings
 import org.schabi.newpipe.util.BridgeStateSaverInitializer
 import org.schabi.newpipe.util.DeviceUtils
+import org.schabi.newpipe.util.InfoCache
 import org.schabi.newpipe.util.Localization
 import org.schabi.newpipe.util.ServiceHelper
 import org.schabi.newpipe.util.StateSaver
@@ -49,6 +50,7 @@ import org.schabi.newpipe.util.image.PreferredImageQuality
 import org.schabi.newpipe.util.potoken.PoTokenProviderImpl
 import org.schabi.newpipe.videoprime.AutoBackup
 import org.schabi.newpipe.videoprime.BestThumbnail
+import org.schabi.newpipe.videoprime.CheckAlarm
 import org.schabi.newpipe.videoprime.InstantPush
 import org.schabi.newpipe.videoprime.LastExitReport
 import org.schabi.newpipe.videoprime.LiveNotifications
@@ -87,6 +89,10 @@ open class App :
 
     override fun attachBaseContext(base: Context?) {
         super.attachBaseContext(base)
+        // PulsePlay: idle background threads of RxJava end after 10 s instead of 60 (a burst of
+        // work left dozens of them waiting for a minute). Only how long an idle one waits: as
+        // many run at once as before. Read once, before RxJava's schedulers are first used.
+        System.setProperty(RX_IO_KEEP_ALIVE_PROPERTY, RX_IO_KEEP_ALIVE_SECONDS)
         initACRA()
     }
 
@@ -137,6 +143,8 @@ open class App :
         Schedulers.io().scheduleDirect({ runCatching { UpdateChecker.checkIfDue(app) } }, later, TimeUnit.SECONDS)
         // if the app stopped responding last time, what it was doing
         Schedulers.io().scheduleDirect({ LastExitReport.check(app) }, later, TimeUnit.SECONDS)
+        // PulsePlay: the start-up receiver only where it plans something (not on a TV)
+        Schedulers.io().scheduleDirect({ CheckAlarm.restartReceiverWhereUseful(app) }, later, TimeUnit.SECONDS)
         // PulsePlay: the weekly backup, well after the app has opened
         Schedulers.io().scheduleDirect(
             { runCatching { AutoBackup.runIfDue(app) } },
@@ -161,10 +169,57 @@ open class App :
         YoutubeStreamExtractor.setPoTokenProvider(PoTokenProviderImpl)
     }
 
+    /**
+     * PulsePlay: gives memory back when Android asks for it. Leaving the app's screens, the
+     * images kept in memory go down to half (coming back, the ones on screen are drawn again from
+     * the disk cache, not downloaded); when memory runs low they go entirely, and in the background
+     * (where the app may be closed) so do the videos, channels and lists kept in memory (they
+     * are asked again when opened). What is playing is not touched.
+     */
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        val images = runCatching { imageLoader.memoryCache }.getOrNull()
+        @Suppress("DEPRECATION") // the RUNNING_* levels still arrive before Android 14
+        when {
+            level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND -> {
+                images?.clear()
+                InfoCache.getInstance().clearCache()
+            }
+
+            // while it is in use (maybe playing): the images go, but the next songs' info stays
+            level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW ||
+                level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL -> {
+                images?.clear()
+                InfoCache.getInstance().trimCache()
+            }
+
+            level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN -> {
+                images?.let { it.trimToSize(it.maxSize / 2) }
+                InfoCache.getInstance().trimCache()
+            }
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onLowMemory() {
+        super.onLowMemory()
+        onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_COMPLETE)
+    }
+
     override fun newImageLoader(context: Context): ImageLoader = ImageLoader
         .Builder(this)
         .logger(if (BuildConfig.DEBUG) DebugLogger() else null)
-        .allowRgb565(getSystemService<ActivityManager>()!!.isLowRamDevice)
+        // PulsePlay: always full colour (ARGB_8888): NewPipe used RGB_565 on "low RAM" devices,
+        // which bands gradients and dark covers. The memory goes down by other means: images are
+        // decoded at the size of the view that shows them (Coil's default for views and Compose)
+        // and the cache in memory is an eighth of the app's memory (Coil's default is a quarter);
+        // the disk cache below stays as big as it was, so a cover thrown out of memory comes
+        // back quickly
+        .memoryCache {
+            MemoryCache.Builder()
+                .maxSizePercent(this, IMAGE_MEMORY_PERCENT)
+                .build()
+        }
         .crossfade(true)
         // PulsePlay: Coil keeps 2 % of the free space (as little as 10 MB on a TV with a full
         // memory): covers were thrown away and downloaded again on every visit. Same folder as
@@ -385,6 +440,9 @@ open class App :
         private const val IMAGE_MAX_REQUESTS = 64
         private const val IMAGE_MAX_REQUESTS_PER_HOST = 16
         private const val IMAGE_DISK_PERCENT = 0.05
+        private const val IMAGE_MEMORY_PERCENT = 0.125
+        private const val RX_IO_KEEP_ALIVE_PROPERTY = "rx3.io-keep-alive-time"
+        private const val RX_IO_KEEP_ALIVE_SECONDS = "10"
         private const val IMAGE_DISK_MIN_BYTES = 64L * 1024 * 1024
         private const val IMAGE_DISK_MAX_BYTES = 400L * 1024 * 1024
 

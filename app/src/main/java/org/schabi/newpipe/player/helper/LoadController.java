@@ -27,12 +27,34 @@ public class LoadController extends DefaultLoadControl {
                 MAX_BUFFER_MS,
                 BUFFER_FOR_PLAYBACK_MS,
                 BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
-                DEFAULT_TARGET_BUFFER_BYTES,
+                targetBufferBytes(),
                 DEFAULT_PRIORITIZE_TIME_OVER_SIZE_THRESHOLDS,
                 backBufferMs,
                 // from a keyframe: what is kept can be shown at once
                 backBufferMs > 0);
     }
+
+    /**
+     * PulsePlay: ExoPlayer keeps what it has loaded in the Java heap and by default allows about
+     * 144 MB for video and audio. A TV with 1.8 GB of RAM gives the app a 192 MB heap: a full
+     * buffer left little room for everything else and the garbage collector blocked the app
+     * (frames of 0.5-1.5 s). With a small heap the buffer may use a third of it (64 MB there:
+     * about a minute of 1080p, 15-25 s of 4K, still far more than the 1.5 s it needs to start);
+     * the quality is not touched, only how far ahead is kept. Phones with a big heap keep
+     * ExoPlayer's default.
+     *
+     * @return how many bytes ExoPlayer may keep loaded
+     */
+    private static int targetBufferBytes() {
+        final long defaultBytes = (long) DEFAULT_VIDEO_BUFFER_SIZE + DEFAULT_AUDIO_BUFFER_SIZE;
+        final long third = Runtime.getRuntime().maxMemory() / 3;
+        if (third >= defaultBytes) {
+            return DEFAULT_TARGET_BUFFER_BYTES;
+        }
+        return (int) Math.max(third, MIN_TARGET_BUFFER_BYTES);
+    }
+
+    private static final int MIN_TARGET_BUFFER_BYTES = 32 * 1024 * 1024;
 
     @Override
     public void onPrepared() {

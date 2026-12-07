@@ -3,8 +3,10 @@ package org.schabi.newpipe.videoprime
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.SystemClock
 import android.util.Log
@@ -131,6 +133,28 @@ object CheckAlarm {
                 }
             }.start()
         }
+    }
+
+    /**
+     * PulsePlay: on a TV there is no pulse (see [schedule]), so the receiver below would only
+     * start the whole app every time the TV is switched on, for nothing (WorkManager plans its
+     * own work again by itself). It is switched off there, and on again anywhere else.
+     */
+    @JvmStatic
+    fun restartReceiverWhereUseful(context: Context) {
+        val app = context.applicationContext
+        val component = ComponentName(app, RestartReceiver::class.java)
+        val wanted = if (DeviceUtils.isTv(app)) {
+            PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+        } else {
+            PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
+        }
+        runCatching {
+            val pm = app.packageManager
+            if (pm.getComponentEnabledSetting(component) != wanted) {
+                pm.setComponentEnabledSetting(component, wanted, PackageManager.DONT_KILL_APP)
+            }
+        }.onFailure { Log.w(TAG, "Could not set the start-up receiver", it) }
     }
 
     /** After a restart of the phone or an update of the app, the pulse is planned again. */

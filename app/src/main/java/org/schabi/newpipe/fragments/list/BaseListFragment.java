@@ -241,6 +241,9 @@ public abstract class BaseListFragment<I, N> extends BaseStateFragment<I>
             infoListAdapter.setHeaderSupplier(listHeaderSupplier);
         }
 
+        // PulsePlay: the list fills its screen (match_parent in every layout that uses it), so
+        // items arriving or going need not measure the whole screen again
+        itemsList.setHasFixedSize(true);
         itemsList.setAdapter(infoListAdapter);
     }
 

@@ -2330,6 +2330,25 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   las trazas de `ErrorInfo`) y es de YouTube, el botón "Abrir en el navegador" pasa a ser "Abrir en YouTube"
   (`ErrorPanelHelper`, `pulseplay_open_in_youtube`): lo abre en la app de YouTube (móvil o la de la tele, con paquete
   fijo para que no vuelva a PulsePlay, que también abre enlaces de YouTube); si no está instalada, el navegador.
+- 2026-12-07 (211): Tirones en la tele (TCL 43C655, 1,8 GB, heap 192 MB; dumpsys del usuario: heap 166/190 MB, GC
+  bloqueantes de 214 ms, 9 % de fotogramas con jank). Causa principal: el búfer de ExoPlayer vive en el heap Java y por
+  defecto llega a ~144 MB. Hecho: (1) `LoadController.targetBufferBytes`: con heap pequeño el búfer es como mucho un
+  tercio del heap (64 MB en la tele, mín. 32 MB; ~1 min de 1080p, 15-25 s de 4K); móviles con heap grande igual que
+  antes; la calidad no cambia. (2) Coil: caché en memoria 12,5 % (`IMAGE_MEMORY_PERCENT`, antes el 25 % de Coil), fuera
+  `allowRgb565` (siempre ARGB_8888, petición del usuario: no bajar calidad), caché de disco igual; las precargas de
+  `HomeLiveCache` se descodifican diminutas (`CoverPrefetch.tinySizeFor`, solo si no cambia la dirección elegida).
+  (3) `App.onTrimMemory/onLowMemory`: UI oculta → imágenes a la mitad + `InfoCache.trimCache`; memoria baja en uso →
+  imágenes fuera + trim; en segundo plano → imágenes e `InfoCache` vacíos. (4) Fuera el WebView de calentamiento de
+  `MainActivity` (NewPipe #12016; cargaba Chromium y el proceso SandboxedProcessService, ~50-100 MB). (5)
+  `CheckAlarm.restartReceiverWhereUseful`: `RestartReceiver` (BOOT_COMPLETED) desactivado en la tele (allí no hay pulso)
+  y activado en el resto. (6) `setHasFixedSize(true)` en las listas de `BaseListFragment`/`BaseLocalListFragment`
+  (todas match_parent). (7) `rx3.io-keep-alive-time` = 10 s en `App.attachBaseContext` (hilos io ociosos mueren antes;
+  sin tope de hilos). NO hecho (motivo): InstantPush a WorkManager periódico (es un FirebaseMessagingService que solo vive
+  al llegar un push; periódico mataría los avisos instantáneos y la sincronización, prioridad 2); PlayerService ya se
+  para en la tele al salir del vídeo/app (entrada 112; en primer plano en pausa es a propósito); PoToken (no se usa:
+  `PoTokenProviderImpl` nunca se llama); System.gc() (la app no lo llama; el "explicit GC" es del sistema); DiffUtil/
+  ListAdapter en las listas de NewPipe (conflictos con upstream, poca ganancia); limitar el scheduler io (riesgo de
+  bloqueos); R8 y baseline profile ya estaban (entrada 125). Sin probar en la tele: pedir otro dumpsys.
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy

@@ -140,6 +140,9 @@ public abstract class BaseLocalListFragment<I, N> extends BaseStateFragment<I>
         footerRootBinding = getListFooter();
         itemListAdapter.setFooter(footerRootBinding.getRoot());
 
+        // PulsePlay: the list fills its screen (match_parent in every layout that uses it), so
+        // items arriving or going need not measure the whole screen again
+        itemsList.setHasFixedSize(true);
         itemsList.setAdapter(itemListAdapter);
     }
 

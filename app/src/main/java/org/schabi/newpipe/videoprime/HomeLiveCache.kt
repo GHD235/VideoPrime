@@ -72,6 +72,10 @@ object HomeLiveCache {
                     .data(url)
                     // only to the disk: nothing is drawn now
                     .memoryCachePolicy(CachePolicy.DISABLED)
+                    // PulsePlay: and decoded tiny (only the download is wanted; it was decoded
+                    // whole, 24 pictures every few minutes for nothing), unless the size changes
+                    // which file is asked for (then the same one the card will ask for)
+                    .apply { CoverPrefetch.tinySizeFor(url)?.let { size(it) } }
                     .build()
             )
         }

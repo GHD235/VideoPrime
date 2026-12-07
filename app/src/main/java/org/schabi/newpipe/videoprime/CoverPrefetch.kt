@@ -82,6 +82,12 @@ object CoverPrefetch {
         }.also { main.postDelayed(it, DELAY_MILLIS) }
     }
 
+    /**
+     * The size to decode a picture that is only downloaded for later, when it does not change
+     * which file is asked for compared with a request without size; null if it does.
+     */
+    fun tinySizeFor(url: String): Size? = if (BestThumbnail.of(url, TINY_PX) == BestThumbnail.of(url)) Size(TINY_PX, TINY_PX * 9 / 16) else null
+
     private fun prefetchSize(url: String, width: Int): Size {
         val px = if (BestThumbnail.of(url, TINY_PX) == BestThumbnail.of(url, width)) TINY_PX else width
         return Size(px, px * 9 / 16)
