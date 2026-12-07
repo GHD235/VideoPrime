@@ -2363,6 +2363,15 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   móvil y la tablet no cambian. (3) "2 MB/s durante el vídeo": es el búfer de ExoPlayer llenándose (trozos de 64 KB que
   se reutilizan al llegar al tope; en la tele 64 MB desde la entrada 211). Sin cambios. El revisor no corrió (límite de
   uso). Sin probar en la tele.
+- 2026-12-07 (214): Icono nuevo, acabado "G2a · Neón + Aurora" (elegido por el usuario en
+  https://claude.ai/artifact/1aScxGGUP3ZJQaaTnFc9Qy; mismo dibujo: play redondeado + onda de 3 barras). Fondo
+  violeta profundo #2E2A7A→#55188F→#8A1A8F con halo cian arriba a la derecha y rosa abajo a la izquierda; play blanco que
+  pasa a lila #F5D0FE con resplandor y onda #A5F3FC con brillo cian. `ic_launcher_background.xml` (degradados radiales),
+  `ic_launcher_foreground.xml` (el resplandor son capas de trazo semitransparentes: los vectores no tienen desenfoque) y
+  `ic_launcher_monochrome.xml` nuevo (la marca plana para el icono temático de Android 13+). PNG con desenfoque real
+  (mipmap `ic_launcher`, `pulseplay_car_icon`, `fastlane/.../icon.png`) y banner de la tele D3 con el mismo acabado
+  (`newpipe_tv_banner`, 3 tamaños), renderizados con Playwright desde `scratchpad/iconos/iconos.html` + `render.js`
+  (no se suben). Splash: el círculo del logo con el degradado nuevo. El icono de notificación (blanco) no cambia.
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy

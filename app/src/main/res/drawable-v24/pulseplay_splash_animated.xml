@@ -42,10 +42,11 @@
                 <path android:pathData="M54,32 a22,22 0 1,1 0,44 a22,22 0 1,1 0,-44">
                     <aapt:attr name="android:fillColor">
                         <gradient
-                            android:endColor="#A21CAF"
+                            android:centerColor="#55188F"
+                            android:endColor="#8A1A8F"
                             android:endX="70"
                             android:endY="70"
-                            android:startColor="#4F46E5"
+                            android:startColor="#2E2A7A"
                             android:startX="38"
                             android:startY="38"
                             android:type="linear" />

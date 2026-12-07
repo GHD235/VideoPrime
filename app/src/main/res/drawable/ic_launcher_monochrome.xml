@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PulsePlay: la marca en un solo color para el icono temático de Android 13+ (sin brillos) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.64"
+        android:scaleY="0.64"
+        android:translateX="17.5"
+        android:translateY="24.6">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M24.00,29.00 L24.00,75.00 Q24.00,84.00 31.81,79.53 L72.19,56.47 Q80.00,52.00 72.19,47.53 L31.81,24.47 Q24.00,20.00 24.00,29.00 Z" />
+        <path
+            android:strokeColor="#22D3EE"
+            android:strokeWidth="6"
+            android:strokeLineCap="round"
+            android:pathData="M68.5,16 V26" />
+        <path
+            android:strokeColor="#22D3EE"
+            android:strokeWidth="6"
+            android:strokeLineCap="round"
+            android:pathData="M77,9 V33" />
+        <path
+            android:strokeColor="#22D3EE"
+            android:strokeWidth="6"
+            android:strokeLineCap="round"
+            android:pathData="M85.5,14 V28" />
+    </group>
+</vector>
