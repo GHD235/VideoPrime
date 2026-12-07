@@ -2372,6 +2372,10 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   (mipmap `ic_launcher`, `pulseplay_car_icon`, `fastlane/.../icon.png`) y banner de la tele D3 con el mismo acabado
   (`newpipe_tv_banner`, 3 tamaños), renderizados con Playwright desde `scratchpad/iconos/iconos.html` + `render.js`
   (no se suben). Splash: el círculo del logo con el degradado nuevo. El icono de notificación (blanco) no cambia.
+  Revisión de iconos viejos: solo quedaba "Acerca de" (`shared/.../AboutPage.kt`, fondo liso #6D28D9) → degradado G2a
+  con los dos halos (`logoGradient`, `logoCyanGlow`, `logoPinkGlow` en `theme/Color.kt`). Se dejan a propósito:
+  `fastlane/.../featureGraphic.png` (la imagen roja de NewPipe para la ficha de F-Droid; no va en la APK), `assets/`
+  (arte de NewPipe del repo, no va en la APK) y los iconos de iOS/escritorio (no se compilan).
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy

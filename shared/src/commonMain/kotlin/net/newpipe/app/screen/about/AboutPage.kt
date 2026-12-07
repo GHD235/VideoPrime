@@ -27,6 +27,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.tooling.preview.PreviewWrapper
@@ -37,7 +41,9 @@ import net.newpipe.app.model.Link
 import net.newpipe.app.platform.ShareHandler
 import net.newpipe.app.preview.ThemePreviewProvider
 import net.newpipe.app.theme.iconTVDPI
-import net.newpipe.app.theme.logoBackground
+import net.newpipe.app.theme.logoCyanGlow
+import net.newpipe.app.theme.logoGradient
+import net.newpipe.app.theme.logoPinkGlow
 import net.newpipe.app.theme.spaceLarge
 import net.newpipe.app.theme.spaceXSmall
 import net.newpipe.app.theme.spaceXXSmall
@@ -83,7 +89,23 @@ fun AboutPageContent(
                     modifier = Modifier
                         .requiredSize(iconTVDPI)
                         .clip(CircleShape)
-                        .background(color = logoBackground),
+                        .background(brush = logoGradient)
+                        .drawBehind {
+                            drawRect(
+                                Brush.radialGradient(
+                                    listOf(logoCyanGlow, Color.Transparent),
+                                    center = Offset(size.width * 0.85f, size.height * 0.15f),
+                                    radius = size.width * 0.5f
+                                )
+                            )
+                            drawRect(
+                                Brush.radialGradient(
+                                    listOf(logoPinkGlow, Color.Transparent),
+                                    center = Offset(size.width * 0.17f, size.height * 0.85f),
+                                    radius = size.width * 0.45f
+                                )
+                            )
+                        },
                     painter = painterResource(Res.drawable.ic_foreground),
                     contentDescription = BuildConfig.APP_NAME
                 )

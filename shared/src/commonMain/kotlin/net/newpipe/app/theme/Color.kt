@@ -6,9 +6,18 @@
 
 package net.newpipe.app.theme
 
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
-val logoBackground = Color(0xFF6D28D9)
+// PulsePlay: the app icon's "neon + aurora" (G2a) background: deep violet with a cyan glow at the
+// top right and a pink one at the bottom left
+val logoGradient = Brush.linearGradient(
+    0f to Color(0xFF2E2A7A),
+    0.55f to Color(0xFF55188F),
+    1f to Color(0xFF8A1A8F)
+)
+val logoCyanGlow = Color(0x8022D3EE)
+val logoPinkGlow = Color(0x66F472B6)
 
 val primaryLight = Color(0xFF904A45)
 val onPrimaryLight = Color(0xFFFFFFFF)
