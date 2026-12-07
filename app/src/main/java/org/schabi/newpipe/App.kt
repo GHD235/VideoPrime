@@ -50,7 +50,6 @@ import org.schabi.newpipe.util.image.PreferredImageQuality
 import org.schabi.newpipe.util.potoken.PoTokenProviderImpl
 import org.schabi.newpipe.videoprime.AutoBackup
 import org.schabi.newpipe.videoprime.BestThumbnail
-import org.schabi.newpipe.videoprime.CheckAlarm
 import org.schabi.newpipe.videoprime.InstantPush
 import org.schabi.newpipe.videoprime.LastExitReport
 import org.schabi.newpipe.videoprime.LiveNotifications
@@ -143,8 +142,6 @@ open class App :
         Schedulers.io().scheduleDirect({ runCatching { UpdateChecker.checkIfDue(app) } }, later, TimeUnit.SECONDS)
         // if the app stopped responding last time, what it was doing
         Schedulers.io().scheduleDirect({ LastExitReport.check(app) }, later, TimeUnit.SECONDS)
-        // PulsePlay: the start-up receiver only where it plans something (not on a TV)
-        Schedulers.io().scheduleDirect({ CheckAlarm.restartReceiverWhereUseful(app) }, later, TimeUnit.SECONDS)
         // PulsePlay: the weekly backup, well after the app has opened
         Schedulers.io().scheduleDirect(
             { runCatching { AutoBackup.runIfDue(app) } },

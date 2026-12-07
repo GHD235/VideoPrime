@@ -2376,6 +2376,13 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   con los dos halos (`logoGradient`, `logoCyanGlow`, `logoPinkGlow` en `theme/Color.kt`). Se dejan a propósito:
   `fastlane/.../featureGraphic.png` (la imagen roja de NewPipe para la ficha de F-Droid; no va en la APK), `assets/`
   (arte de NewPipe del repo, no va en la APK) y los iconos de iOS/escritorio (no se compilan).
+- 2026-12-07 (215): "En la tele, la primera vez que entro me saca y la segunda ya me deja". Lo único que la app hacía
+  una sola vez al abrir en la tele era cambiar el estado de un componente (`CheckAlarm.restartReceiverWhereUseful`, entrada
+  211: apagaba `RestartReceiver` 10 s después de abrir); aunque se pide `DONT_KILL_APP`, algunas teles cierran la app al
+  cambiar un componente, y la segunda vez ya no cambia nada. QUITADO: ya no se toca el estado de ningún componente en
+  tiempo de ejecución; `RestartReceiver.onReceive` simplemente no hace nada en la tele. Si una tele ya lo tenía apagado se
+  queda así (volver a encenderlo sería otro cambio). Si vuelve a pasar, pedir foto de "Ver detalles técnicos"
+  (`LastExitReport` abre la pantalla de error en la tele). Sin probar en la tele.
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy
