@@ -25,6 +25,8 @@ import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 import org.json.JSONObject
 import org.schabi.newpipe.NewPipeDatabase
+import org.schabi.newpipe.player.PlayerService
+import org.schabi.newpipe.util.DeviceUtils
 import org.schabi.newpipe.videoprime.InstantPush
 import org.schabi.newpipe.videoprime.QueueStore
 
@@ -256,6 +258,12 @@ object SyncManager {
     fun onPush(context: Context, data: Map<String, String>) {
         app = context.applicationContext
         if (!isLinked(context) || data["d"] == prefs(context).getString(KEY_DEVICE, null)) return
+        // PulsePlay: on a TV playing a video the app is in front and keeps running, so the
+        // change is picked up a little later instead of competing with the video right now
+        if (DeviceUtils.isTv(context) && PlayerService.getCurrentPlayer() != null) {
+            syncSoon(TV_PLAYING_DELAY_SECONDS)
+            return
+        }
         // waited for (on Firebase's thread, which Android keeps awake meanwhile): with the app
         // in the background a sync left for later was frozen half way and the change only
         // came in when the app was opened
@@ -267,6 +275,7 @@ object SyncManager {
     }
 
     private const val PUSH_WAIT_SECONDS = 15L
+    private const val TV_PLAYING_DELAY_SECONDS = 30L
 
     /** Something changed here: upload it soon (several changes together). */
     @JvmStatic

@@ -2353,6 +2353,16 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   degradado #4F46E5→#A21CAF, línea de pulso cian tipo electro arriba y abajo, tarjeta de cristal con el logo y
   "PulsePlay" en Plus Jakarta Sans 800. `newpipe_tv_banner.png` en mipmap-xhdpi (320x180), xxhdpi (480x270) y xxxhdpi
   (640x360). Generador: `scratchpad/banner/render.js` (Playwright, fuente incrustada en base64; no se sube).
+- 2026-12-07 (213): Consejos de otra sesión, valorados con el código. (1) "Limpieza de memoria forzada": la app no llama
+  a `System.gc`; en la APK solo lo hace LeakCanary, que va solo en la debug (la continuous no lo lleva). El "Explicit
+  GC" del dumpsys lo provoca el sistema (el propio `dumpsys meminfo` fuerza una recogida). Sin cambios. (2) "Que el
+  servicio de avisos no arranque solo": `InstantPush$Service` solo vive cuando llega un push de FCM. En la tele ahora
+  solo sigue el tema `vp_updates` (deja los de canales, no registra canales en el servidor e ignora los pushes de canal
+  que aún lleguen: cada uno despertaba la app a leer el vídeo en mitad de lo que sonaba) y un aviso de sincronización
+  con un reproductor abierto se atiende 30 s después (`SyncManager.TV_PLAYING_DELAY_SECONDS`) en vez de al momento. El
+  móvil y la tablet no cambian. (3) "2 MB/s durante el vídeo": es el búfer de ExoPlayer llenándose (trozos de 64 KB que
+  se reutilizan al llegar al tope; en la tele 64 MB desde la entrada 211). Sin cambios. El revisor no corrió (límite de
+  uso). Sin probar en la tele.
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy

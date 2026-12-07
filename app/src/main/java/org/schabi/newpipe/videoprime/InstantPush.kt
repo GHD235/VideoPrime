@@ -35,6 +35,7 @@ import org.schabi.newpipe.extractor.stream.StreamType
 import org.schabi.newpipe.local.feed.FeedDatabaseManager
 import org.schabi.newpipe.local.feed.notifications.NotificationHelper
 import org.schabi.newpipe.local.feed.service.FeedUpdateInfo
+import org.schabi.newpipe.util.DeviceUtils
 import org.schabi.newpipe.util.ExtractorHelper
 import org.schabi.newpipe.videoprime.sync.SyncManager
 
@@ -171,8 +172,11 @@ object InstantPush {
         if (!isConfigured() || !initialized) return
         val prefs = PreferenceManager.getDefaultSharedPreferences(context)
         val messaging = FirebaseMessaging.getInstance()
-        if (!isEnabled(context) || !NotificationHelper.areNewStreamsNotificationsEnabled(context)) {
-            // PulsePlay: the channels' instant notifications are off, but the new versions of the
+        if (!isEnabled(context) || !NotificationHelper.areNewStreamsNotificationsEnabled(context) ||
+            DeviceUtils.isTv(context)
+        ) {
+            // PulsePlay: on a TV notifications are hardly seen, and each channel's push woke the
+            // app up to read the video in the middle of whatever was playing. The channels' instant notifications are off, but the new versions of the
             // app still arrive at once (every device: phone, tablet, TV); nothing is sent to our
             // server, only the app's own topic is followed
             messaging.isAutoInitEnabled = true
@@ -286,7 +290,8 @@ object InstantPush {
             UpdateChecker.onPush(context, data["c"].orEmpty(), data["u"].orEmpty())
             return
         }
-        if (!isEnabled(context)) return
+        // a channel's push still on its way after the TV left the topics
+        if (!isEnabled(context) || DeviceUtils.isTv(context)) return
         if (!NotificationHelper.areNewStreamsNotificationsEnabled(context)) {
             // the app's notifications for new videos and lives are turned off in its settings
             pushResult(context, data["n"] ?: data["l"] ?: data["c"].orEmpty(), RESULT_OFF)
