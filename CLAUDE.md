@@ -2383,6 +2383,15 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   tiempo de ejecución; `RestartReceiver.onReceive` simplemente no hace nada en la tele. Si una tele ya lo tenía apagado se
   queda así (volver a encenderlo sería otro cambio). Si vuelve a pasar, pedir foto de "Ver detalles técnicos"
   (`LastExitReport` abre la pantalla de error en la tele). Sin probar en la tele.
+- 2026-12-08 (216): "¿La seguridad y el caché de la app?" Revisado. Seguridad: sin tráfico sin cifrar (target 35, sin
+  `usesCleartextTraffic`), componentes exportados solo los necesarios (lanzador, enlaces, coche/sesión multimedia,
+  botones multimedia y los de NewPipe; `CarArt` solo lectura y solo https de ytimg/ggpht/googleusercontent/jtvnw en el
+  puerto 443, sin `@` ni `\`), actualizaciones solo desde las releases de GHD235 y Android exige la misma firma, la
+  identidad de sincronización fuera de las copias de Android, sin WebView salvo el reCAPTCHA de NewPipe, sin
+  TrustManager propio. Sin cambios. Caché: con tope (Coil disco 5 % libre, 64-400 MB; reproductor hasta 256 MB/10 %
+  libre; `car_art` 500 imágenes; `InfoCache` y memoria de imágenes se vacían con `onTrimMemory`). Fallo encontrado: la
+  APK de cada actualización (~9 MB) se quedaba en `cacheDir/updates` para siempre y una descarga cortada dejaba su
+  `.part` → `UpdateActivity.deleteOldDownloads` (desde `App.onCreate`) borra lo de más de 1 h.
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy

@@ -54,6 +54,7 @@ import org.schabi.newpipe.videoprime.InstantPush
 import org.schabi.newpipe.videoprime.LastExitReport
 import org.schabi.newpipe.videoprime.LiveNotifications
 import org.schabi.newpipe.videoprime.StartupSplash
+import org.schabi.newpipe.videoprime.UpdateActivity
 import org.schabi.newpipe.videoprime.UpdateChecker
 import org.schabi.newpipe.videoprime.sync.SyncManager
 
@@ -142,6 +143,12 @@ open class App :
         Schedulers.io().scheduleDirect({ runCatching { UpdateChecker.checkIfDue(app) } }, later, TimeUnit.SECONDS)
         // if the app stopped responding last time, what it was doing
         Schedulers.io().scheduleDirect({ LastExitReport.check(app) }, later, TimeUnit.SECONDS)
+        // PulsePlay: an update APK already installed does not stay in the cache
+        Schedulers.io().scheduleDirect(
+            { runCatching { UpdateActivity.deleteOldDownloads(app) } },
+            later,
+            TimeUnit.SECONDS
+        )
         // PulsePlay: the weekly backup, well after the app has opened
         Schedulers.io().scheduleDirect(
             { runCatching { AutoBackup.runIfDue(app) } },

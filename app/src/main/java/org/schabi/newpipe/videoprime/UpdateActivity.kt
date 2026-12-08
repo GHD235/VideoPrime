@@ -421,5 +421,19 @@ class UpdateActivity : AppCompatActivity() {
 
         /** The APK goes in the cache: Android may clear it, and the next update replaces it. */
         fun apkFile(context: Context) = File(context.cacheDir, "updates/PulsePlay.apk")
+
+        private const val OLD_FILE_MILLIS = 60 * 60 * 1000L
+
+        /**
+         * PulsePlay: once installed, the downloaded APK (~9 MB) stayed in the cache, and a download
+         * cut off by closing the app left its part behind. On start, anything there older than an
+         * hour goes (a download in progress or an APK waiting to be installed is newer).
+         */
+        @JvmStatic
+        fun deleteOldDownloads(context: Context) {
+            val dir = apkFile(context).parentFile ?: return
+            val limit = System.currentTimeMillis() - OLD_FILE_MILLIS
+            dir.listFiles()?.forEach { if (it.isFile && it.lastModified() < limit) it.delete() }
+        }
     }
 }
