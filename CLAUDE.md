@@ -2392,6 +2392,14 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   libre; `car_art` 500 imágenes; `InfoCache` y memoria de imágenes se vacían con `onTrimMemory`). Fallo encontrado: la
   APK de cada actualización (~9 MB) se quedaba en `cacheDir/updates` para siempre y una descarga cortada dejaba su
   `.part` → `UpdateActivity.deleteOldDownloads` (desde `App.onCreate`) borra lo de más de 1 h.
+- 2026-12-10 (217): Informe del coche: canciones que a mitad se paraban con `ERROR_CODE_IO_BAD_HTTP_STATUS` (403 de
+  googlevideo en un trozo DASH). El reintento con direcciones nuevas (entrada 64) solo se hacía UNA vez por canción cada
+  5 min y el segundo 403 salía como error y saltaba la canción. Causa probable: las direcciones de YouTube van atadas a
+  la IP de la red; al salir de casa en coche (Wi-Fi que va y viene, luego datos) las nuevas pedidas aún por el Wi-Fi
+  débil vuelven a fallar. Ahora `Player.retryAllowed`: hasta 4 intentos por canción en 5 min si desde el anterior sonó
+  ≥15 s más o cambió la red (`Network.getNetworkHandle`); un 403 en el mismo punto y la misma red salta como antes. Los
+  fallos de descodificador siguen con un intento. No se pudo probar con red real (la IP del entorno está bloqueada por
+  YouTube ahora mismo). Sin probar en el coche.
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy

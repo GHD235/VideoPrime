@@ -55,6 +55,8 @@ import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.media.AudioManager;
+import android.net.ConnectivityManager;
+import android.net.Network;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
@@ -1795,7 +1797,11 @@ public final class Player implements PlaybackListener, Listener {
      * PulsePlay: a 403/410 usually means the addresses YouTube gave for the stream are no longer
      * accepted (they expired, or YouTube changed its mind). Instead of skipping the song, its
      * information is asked again once (not taken from the cache) and playback goes on from the
-     * same second; a second refusal within a few minutes skips it as before.
+     * same second. It is tried again (up to {@link #MAX_FRESH_ADDRESSES_PER_STREAM} times in a
+     * few minutes) when the fresh addresses played on for a while or the phone changed network
+     * since (the addresses are tied to the network's IP: driving away from home Wi-Fi, or a
+     * weak Wi-Fi going back and forth, refused them again in the middle of the song); a refusal
+     * at the same point and on the same network skips it as before.
      *
      * @param error the playback error
      * @return whether a fresh attempt was started
@@ -1811,7 +1817,7 @@ public final class Player implements PlaybackListener, Listener {
             return false;
         }
         final PlayQueueItem item = playQueue.getItem();
-        if (!firstRetryFor(item.getUrl())) {
+        if (!retryAllowed(item.getUrl(), true)) {
             return false;
         }
         // only the service and HTTP code: the address itself carries tokens
@@ -1828,16 +1834,58 @@ public final class Player implements PlaybackListener, Listener {
      * @return whether no such retry was made in the last few minutes
      */
     private boolean firstRetryFor(@NonNull final String key) {
+        return retryAllowed(key, false);
+    }
+
+    /**
+     * PulsePlay: whether a fresh attempt may be made for this stream now.
+     *
+     * @param key   the stream and the kind of retry
+     * @param again whether a further attempt within a few minutes is allowed when the last one
+     *              played on for a while or the network changed since
+     * @return whether the attempt may be made (it is counted)
+     */
+    private boolean retryAllowed(@NonNull final String key, final boolean again) {
         final long now = SystemClock.elapsedRealtime();
-        final Long lastRetry = freshAddressRetries.get(key);
-        if (lastRetry != null && now - lastRetry < FRESH_ADDRESS_RETRY_MILLIS) {
-            return false;
+        final long position = exoPlayerIsNull() ? 0 : simpleExoPlayer.getCurrentPosition();
+        final long network = activeNetworkHandle();
+        FreshRetry retry = freshAddressRetries.get(key);
+        if (retry != null && now - (again ? retry.firstTime : retry.time)
+                < FRESH_ADDRESS_RETRY_MILLIS) {
+            final boolean playedOn = position - retry.position >= PLAYED_ON_MILLIS;
+            if (!again || retry.count >= MAX_FRESH_ADDRESSES_PER_STREAM
+                    || (!playedOn && network == retry.network)) {
+                return false;
+            }
+            retry.count++;
+        } else {
+            if (freshAddressRetries.size() > MAX_FRESH_ADDRESS_RETRIES) {
+                freshAddressRetries.clear(); // only recent refusals matter (5 minutes)
+            }
+            retry = new FreshRetry();
+            retry.firstTime = now;
+            freshAddressRetries.put(key, retry);
         }
-        if (freshAddressRetries.size() > MAX_FRESH_ADDRESS_RETRIES) {
-            freshAddressRetries.clear(); // only recent refusals matter (5 minutes)
-        }
-        freshAddressRetries.put(key, now);
+        retry.time = now;
+        retry.position = position;
+        retry.network = network;
         return true;
+    }
+
+    /**
+     * PulsePlay: the network the phone uses now.
+     *
+     * @return its handle, or 0 if unknown or none
+     */
+    private long activeNetworkHandle() {
+        try {
+            final ConnectivityManager manager =
+                    context.getSystemService(ConnectivityManager.class);
+            final Network network = manager == null ? null : manager.getActiveNetwork();
+            return network == null ? 0 : network.getNetworkHandle();
+        } catch (final RuntimeException e) {
+            return 0;
+        }
     }
 
     /**
@@ -2042,8 +2090,19 @@ public final class Player implements PlaybackListener, Listener {
     }
 
     /** PulsePlay: when each song last got fresh addresses after a refusal (see above). */
-    private final Map<String, Long> freshAddressRetries = new HashMap<>();
+    private final Map<String, FreshRetry> freshAddressRetries = new HashMap<>();
     private static final long FRESH_ADDRESS_RETRY_MILLIS = 5 * 60 * 1000;
+    /** Played this much since the last fresh addresses: a new refusal is worth another try. */
+    private static final long PLAYED_ON_MILLIS = 15_000;
+    private static final int MAX_FRESH_ADDRESSES_PER_STREAM = 4;
+
+    private static final class FreshRetry {
+        long firstTime; // the window of the cap counts from the first attempt
+        long time;
+        long position;
+        long network;
+        int count = 1;
+    }
     private static final int MAX_FRESH_ADDRESS_RETRIES = 200;
 
     private void createErrorNotification(@NonNull final PlaybackException error) {
