@@ -53,6 +53,9 @@ internal object CarMedia {
     private const val MAX_UP_NEXT = 6
     private const val MAX_PLAYLIST_ITEMS = 1000
 
+    /** Songs the automatic radio may add after a local list while it still counts as playing. */
+    private const val MAX_RADIO_EXTRA = 200
+
     /** Watched this much, a video counts as seen. */
     private const val WATCHED_FRACTION = 0.9
 
@@ -170,13 +173,44 @@ internal object CarMedia {
      */
     fun playlistAsQueue(context: Context, urls: Set<String>, exact: Boolean): List<MediaItem>? = if (isPlayingPlaylist(urls, exact)) queueItems(context, MAX_PLAYLIST_ITEMS, true) else null
 
-    /** Whether the queue that plays is the playlist with these songs. Main thread. */
+    /**
+     * Whether the queue that plays is the playlist with these songs. Main thread.
+     * PulsePlay: a local list stays "the queue" when the automatic radio appended songs after its
+     * last one (before, the list jumped back and forth between both orders and the car redrew it
+     * with every song): its first songs are exactly the list's, followed by at most these extra.
+     */
     fun isPlayingPlaylist(urls: Set<String>, exact: Boolean): Boolean {
         val queue = PlayerService.getCurrentPlayer()?.playQueue ?: return false
         val current = queue.item ?: return false
-        if (urls.isEmpty() || current.url !in urls || queue.size() > MAX_PLAYLIST_ITEMS) return false
-        val queueUrls = queue.streams.mapTo(HashSet()) { it.url }
-        return if (exact) queueUrls == urls else queueUrls.containsAll(urls)
+        if (urls.isEmpty() || queue.size() > MAX_PLAYLIST_ITEMS) return false
+        val streams = queue.streams
+        if (!exact) {
+            return current.url in urls && streams.mapTo(HashSet()) { it.url }.containsAll(urls)
+        }
+        val queueUrls = streams.mapTo(HashSet()) { it.url }
+        if (queueUrls == urls) return true
+        if (streams.size - urls.size > MAX_RADIO_EXTRA) return false
+        // a list may hold the same song twice: its own songs are the first ones until all appeared
+        val head = HashSet<String>()
+        for (item in streams) {
+            if (item.url !in urls) return false
+            head += item.url
+            if (head.size == urls.size) return true
+        }
+        return false
+    }
+
+    /**
+     * PulsePlay: what the queue sections show (the song playing and the order of the queue), to
+     * redraw the car's lists only when that changed: each redraw made the car load every picture
+     * again. Null when nothing plays. Main thread.
+     */
+    fun queueSignature(): String? {
+        val queue = PlayerService.getCurrentPlayer()?.playQueue ?: return null
+        val current = queue.item ?: return null
+        var hash = 1
+        for (item in queue.streams) hash = 31 * hash + item.url.hashCode()
+        return "${queue.index}|${current.url}|${queue.size()}|$hash"
     }
 
     private fun queueItems(context: Context, maxNext: Int, withPlayed: Boolean): List<MediaItem> {

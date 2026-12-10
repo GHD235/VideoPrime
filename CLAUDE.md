@@ -2420,6 +2420,18 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   (labeler con `@main` en `pull_request_target`), la copia semanal en almacenamiento compartido (solo legible por otras
   apps en Android ≤9) y los receptores exportados del reproductor de NewPipe. ORDEN: el servidor ya acepta la cabecera y
   sin ella sigue sirviendo a las APK viejas.
+- 2026-12-10 (219): Coche: "Old reggaeton" duplicada en Tus listas y, dentro de la lista, imágenes que se recargan y la
+  lista que cambia sin parar. Causas encontradas: (1) la consulta de listas de Room vigila también la tabla `streams`
+  (el feed y el historial la escriben sin parar) y cada emisión redibujaba la rejilla del coche → ahora
+  `MediaBrowserImpl` solo avisa si cambia lo que el coche dibuja de las listas (tipo, id, nombre, portada, nº de
+  canciones; `distinctUntilChanged`); (2) `onQueueChanged` redibujaba "Sonando ahora" y la lista abierta que suena en
+  cada canción/metadatos → ahora solo si cambió la cola dibujada (`CarMedia.queueSignature`: posición + orden de la
+  cola), con `force` en el repaso de 1,5 s tras el aleatorio; (3) con la radio automática (entrada 206) añadiendo
+  canciones al final de una lista local, `isPlayingPlaylist` (exigía la cola = la lista) saltaba entre el orden de la
+  cola y el de la lista → ahora sigue siendo "la cola" con hasta 200 canciones de más y sin exigir que la que suena sea
+  de la lista. `populateBookmarks` quita elementos con el mismo id. El duplicado en sí no se encontró en el código (la
+  consulta no repite listas): probable efecto de los redibujados seguidos; si sigue, mirar si hay una lista local y otra
+  guardada de YouTube con el mismo nombre. Sin probar en el coche.
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy

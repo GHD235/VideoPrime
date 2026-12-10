@@ -355,12 +355,12 @@ public final class PlayerService extends MediaBrowserServiceCompat {
         }
     }
 
-    private final Runnable refreshCarQueue = this::refreshCarQueueAgain;
-    private final Runnable refreshCarQueueLast = this::refreshCarQueueAgain;
+    private final Runnable refreshCarQueue = () -> refreshCarQueueAgain(false);
+    private final Runnable refreshCarQueueLast = () -> refreshCarQueueAgain(true);
 
-    private void refreshCarQueueAgain() {
+    private void refreshCarQueueAgain(final boolean force) {
         if (mediaBrowserImpl != null) {
-            mediaBrowserImpl.onQueueChanged();
+            mediaBrowserImpl.onQueueChanged(force);
         }
     }
 

@@ -62,24 +62,58 @@ class MediaBrowserImpl(
     init {
         // this will listen to changes in the bookmarks until this MediaBrowserImpl is dispose()d
         disposables.add(
-            getMergedPlaylists().subscribe { notifyChildrenChanged.accept(ID_BOOKMARKS) }
+            // PulsePlay: the lists' query also watches the songs table, which the feed and the
+            // history write all the time: only what the car shows of the lists counts, else the
+            // grid was redrawn (and its pictures loaded again) every few seconds
+            getMergedPlaylists()
+                .map { lists -> lists.map { listShownAs(it) } }
+                .distinctUntilChanged()
+                .skip(1)
+                .retry(3)
+                .subscribe({ notifyChildrenChanged.accept(ID_BOOKMARKS) }, { Log.e(TAG, "lists", it) })
         )
     }
 
-    /** VideoPrime: the song or the queue changed: the car redraws "Now playing" and "Up next". */
-    fun onQueueChanged() {
-        notifyChildrenChanged.accept(ID_BOOKMARKS)
+    /** What the car draws of a list in the grid. */
+    private fun listShownAs(playlist: PlaylistLocalItem): List<Any?> {
+        val count = when (playlist) {
+            is PlaylistMetadataEntry -> playlist.streamCount
+            is PlaylistRemoteEntity -> playlist.streamCount
+            else -> null
+        }
+        return listOf(playlist is PlaylistRemoteEntity, playlist.uid, playlist.orderingName, playlist.thumbnailUrl, count)
+    }
+
+    /** PulsePlay: the queue the car's "Now playing"/"Up next" was last drawn with. */
+    private var bookmarksQueue: String? = null
+
+    /**
+     * VideoPrime: the song or the queue changed: the car redraws "Now playing" and "Up next".
+     * PulsePlay: only what changed ([CarMedia.queueSignature]); [force] redraws anyway (after
+     * shuffle, the car may have kept an answer it asked for while coming back).
+     */
+    fun onQueueChanged(force: Boolean = false) {
+        val signature = CarMedia.queueSignature()
+        if (force || signature != bookmarksQueue) {
+            bookmarksQueue = signature
+            notifyChildrenChanged.accept(ID_BOOKMARKS)
+        }
         // a playlist the car showed may be the queue: it is drawn in the queue's order (and
         // goes back to its own order when it stops being the queue)
         synchronized(openedPlaylists) { openedPlaylists.toMap() }.forEach { (id, shown) ->
-            if (shown.asQueue || CarMedia.isPlayingPlaylist(shown.urls, shown.exact)) {
+            val drawnAs = if (CarMedia.isPlayingPlaylist(shown.urls, shown.exact)) signature else null
+            if (force && drawnAs != null || drawnAs != shown.drawnAs) {
+                shown.drawnAs = drawnAs
                 notifyChildrenChanged.accept(id)
             }
         }
     }
 
-    /** A playlist the car opened (it goes back to it after the player screen). */
-    private class ShownPlaylist(val urls: Set<String>, val exact: Boolean, val asQueue: Boolean)
+    /**
+     * A playlist the car opened (it goes back to it after the player screen).
+     * @param drawnAs the queue it was drawn as ([CarMedia.queueSignature]), null in its own order
+     */
+    private class ShownPlaylist(val urls: Set<String>, val exact: Boolean, @Volatile var drawnAs: String?)
 
     /** The playlists the car opened last, by their media id. */
     private val openedPlaylists = LinkedHashMap<String, ShownPlaylist>()
@@ -422,10 +456,11 @@ class MediaBrowserImpl(
         val playlists = getMergedPlaylists().firstOrError()
             .map { playlist -> playlist.map { this.createPlaylistMediaItem(it) } }
         // VideoPrime: what plays and what comes next on top, the lists as a grid of covers below
+        // (PulsePlay: each item once, should a list come twice from the database)
         return Single.zip(
             CarMedia.nowPlaying(context).onErrorReturnItem(emptyList()),
             playlists
-        ) { nowPlaying, lists -> nowPlaying + lists }
+        ) { nowPlaying, lists -> (nowPlaying + lists).distinctBy { it.mediaId } }
     }
 
     /**
@@ -439,9 +474,10 @@ class MediaBrowserImpl(
         ownOrder: () -> List<MediaBrowserCompat.MediaItem>
     ): List<MediaBrowserCompat.MediaItem> {
         val asQueue = CarMedia.playlistAsQueue(context, urls, exact)
+        val drawnAs = if (asQueue != null) CarMedia.queueSignature() else null
         synchronized(openedPlaylists) {
             openedPlaylists.remove(parentId)
-            openedPlaylists[parentId] = ShownPlaylist(urls, exact, asQueue != null)
+            openedPlaylists[parentId] = ShownPlaylist(urls, exact, drawnAs)
             if (openedPlaylists.size > MAX_OPENED_PLAYLISTS) {
                 openedPlaylists.remove(openedPlaylists.keys.first())
             }
