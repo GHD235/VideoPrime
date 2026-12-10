@@ -18,7 +18,10 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           PUSH_URL: ${{ vars.VIDEOPRIME_PUSH_URL }}
+          FCM_SERVICE_ACCOUNT: ${{ secrets.FCM_SERVICE_ACCOUNT }}
         run: |
+          APP_KEY="$(node -e 'const a = JSON.parse(process.env.FCM_SERVICE_ACCOUNT || "{}");
+            process.stdout.write(a.private_key ? require("crypto").createHash("sha256").update("videoprime-app:" + a.private_key).digest("hex") : "")')"
           url="$PUSH_URL"
           if [ -z "$url" ]; then
             sub="$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
@@ -26,6 +29,6 @@ jobs:
               | jq -r '.result.subdomain // empty')"
             url="https://videoprime-push.$sub.workers.dev"
           fi
-          status="$(curl -sS "$url/status")"
+          status="$(curl -sS -H "x-app-key: $APP_KEY" "$url/status")"
           echo "::notice title=Servidor de avisos::$status"
           echo "$status" >> "$GITHUB_STEP_SUMMARY"

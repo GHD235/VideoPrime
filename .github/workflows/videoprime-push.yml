@@ -115,10 +115,14 @@ jobs:
 
       - name: Comprobar el servidor
         if: steps.check.outputs.ready == 'true'
+        env:
+          FCM_SERVICE_ACCOUNT: ${{ secrets.FCM_SERVICE_ACCOUNT }}
         run: |
+          APP_KEY="$(node -e 'const a = JSON.parse(process.env.FCM_SERVICE_ACCOUNT || "{}");
+            process.stdout.write(a.private_key ? require("crypto").createHash("sha256").update("videoprime-app:" + a.private_key).digest("hex") : "")')"
           url="${{ steps.deploy.outputs.url }}"
           sleep 10
-          status="$(curl -fsS "$url/status")"
+          status="$(curl -fsS -H "x-app-key: $APP_KEY" "$url/status")"
           echo "$status"
           {
             echo "Servidor de avisos: $url"

@@ -264,6 +264,8 @@ object InstantPush {
             connection.connectTimeout = 15_000
             connection.readTimeout = 15_000
             connection.setRequestProperty("Content-Type", "application/json")
+            // what adds channels or creates a sync group is only accepted with the app's key
+            connection.setRequestProperty("x-app-key", BuildConfig.PUSH_APP_KEY)
             connection.outputStream.use { it.write(body) }
             val code = connection.responseCode
             if (code !in 200..299) error("The push server answered $code")

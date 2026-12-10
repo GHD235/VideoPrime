@@ -37,6 +37,8 @@ jobs:
         with:
           # the extractor fork is built from the NewPipeExtractor/ submodule
           submodules: true
+          # the write token is not left in .git/config for the build (dependencies run code)
+          persist-credentials: false
 
       # without the submodule Gradle would quietly build TeamNewPipe's extractor instead of ours
       - name: Comprobar el extractor (submódulo)
@@ -77,6 +79,7 @@ jobs:
       - name: Avisos instantáneos
         env:
           FIREBASE_CONFIG: ${{ secrets.FIREBASE_CONFIG }}
+          FCM_SERVICE_ACCOUNT: ${{ secrets.FCM_SERVICE_ACCOUNT }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           PUSH_URL: ${{ vars.VIDEOPRIME_PUSH_URL }}
@@ -105,6 +108,11 @@ jobs:
             printf '%s\n' "$FIREBASE_CONFIG"
             echo "VIDEOPRIME_EOF"
             echo "VIDEOPRIME_PUSH_URL=$url"
+            # the push server's key for the app (adding channels, creating a sync group)
+            if [ -n "$FCM_SERVICE_ACCOUNT" ]; then
+              printf 'VIDEOPRIME_APP_KEY=%s\n' "$(node -e 'const a = JSON.parse(process.env.FCM_SERVICE_ACCOUNT);
+                process.stdout.write(require("crypto").createHash("sha256").update("videoprime-app:" + a.private_key).digest("hex"))')"
+            fi
           } >> "$GITHUB_ENV"
           echo "Avisos instantáneos: sí ($url)" >> "$GITHUB_STEP_SUMMARY"
 
@@ -112,7 +120,10 @@ jobs:
         run: mkdir -p ~/.gradle/init.d && cp .github/videoprime/central-mirror.gradle ~/.gradle/init.d/
 
       - name: Compilar APK
-        run: ./gradlew assembleContinuous --stacktrace -DskipFormatKtlint
+        run: |
+          ./gradlew assembleContinuous --stacktrace -DskipFormatKtlint
+          # signed: the key does not stay on disk for the rest of the job
+          rm -f ~/.android/debug.keystore
 
       - name: Renombrar APK
         id: apk
@@ -144,7 +155,7 @@ jobs:
         id: smoke
         # un fallo del emulador (no arranca) no es un fallo de la app: lo decide el paso siguiente
         continue-on-error: true
-        uses: reactivecircus/android-emulator-runner@v2.33.0
+        uses: reactivecircus/android-emulator-runner@62dbb605bba737720e10b196cb4220d374026a6d # v2.33.0
         env:
           APK_PATH: ${{ steps.apk.outputs.path }}
         with:
@@ -162,7 +173,7 @@ jobs:
       - name: Prueba de arranque en emulador (Android 15, segundo intento)
         if: steps.first.outputs.result != 'ok' && steps.first.outputs.result != 'crash'
         continue-on-error: true
-        uses: reactivecircus/android-emulator-runner@v2.33.0
+        uses: reactivecircus/android-emulator-runner@62dbb605bba737720e10b196cb4220d374026a6d # v2.33.0
         env:
           APK_PATH: ${{ steps.apk.outputs.path }}
         with:

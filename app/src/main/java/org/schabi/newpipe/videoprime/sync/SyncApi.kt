@@ -92,6 +92,8 @@ object SyncApi {
             connection.connectTimeout = TIMEOUT_MILLIS
             connection.readTimeout = TIMEOUT_MILLIS
             token?.let { connection.setRequestProperty("Authorization", "Bearer $it") }
+            // what adds channels or creates a sync group is only accepted with the app's key
+            connection.setRequestProperty("x-app-key", BuildConfig.PUSH_APP_KEY)
             if (body != null) {
                 connection.doOutput = true
                 connection.setRequestProperty("Content-Type", "application/json")

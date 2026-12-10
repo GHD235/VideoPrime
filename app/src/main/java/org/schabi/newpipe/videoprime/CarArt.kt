@@ -8,6 +8,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.util.Base64
 import androidx.core.net.toUri
 import coil3.imageLoader
 import coil3.request.ImageRequest
@@ -17,8 +18,11 @@ import coil3.toBitmap
 import java.io.File
 import java.io.FileNotFoundException
 import java.security.MessageDigest
+import java.security.SecureRandom
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -30,7 +34,10 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
  * the car the picture already downloaded (through Coil, so in the best size [BestThumbnail]
  * finds), cut to its middle square (for YouTube Music songs, the cover itself) at 512 px.
  *
- * It is exported (the car is another app) but only serves pictures from YouTube and Twitch.
+ * It is exported (the car is another app) but only serves pictures from YouTube and Twitch,
+ * and only addresses this app handed out: each carries a signature with a secret of this
+ * install, so another app on the phone cannot make it download (or tell from the timing which
+ * pictures are already saved, i.e. what was watched).
  */
 class CarArt : ContentProvider() {
     override fun onCreate() = true
@@ -39,6 +46,10 @@ class CarArt : ContentProvider() {
         if (mode != "r") throw SecurityException("read only")
         val context = context ?: throw FileNotFoundException()
         val url = uri.getQueryParameter(PARAM_URL)?.takeIf(::isAllowed) ?: throw FileNotFoundException()
+        val signature = uri.getQueryParameter(PARAM_SIGNATURE) ?: throw FileNotFoundException()
+        if (!MessageDigest.isEqual(signature.toByteArray(), sign(context, url).toByteArray())) {
+            throw FileNotFoundException()
+        }
         val dir = File(context.cacheDir, DIR).apply { mkdirs() }
         val file = File(dir, "${sha1(url)}.jpg")
         if (!file.exists()) {
@@ -73,6 +84,11 @@ class CarArt : ContentProvider() {
 
     companion object {
         private const val PARAM_URL = "u"
+        private const val PARAM_SIGNATURE = "s"
+        private const val SECRET_PREFS = "pulseplay_carart"
+        private const val SECRET_KEY = "secret"
+        private const val SECRET_BYTES = 32
+        private const val SIGNATURE_BYTES = 16
         private const val DIR = "car_art"
         private const val SIZE = 512
         private const val LOAD_PX = 720
@@ -142,7 +158,33 @@ class CarArt : ContentProvider() {
                 .authority(context.packageName + ".carart")
                 .appendPath("art")
                 .appendQueryParameter(PARAM_URL, url)
+                .appendQueryParameter(PARAM_SIGNATURE, sign(context, url))
                 .build()
+        }
+
+        @Volatile
+        private var secret: ByteArray? = null
+
+        /** A random secret of this install, kept in its own private preferences file. */
+        private fun secret(context: Context): ByteArray = secret ?: synchronized(this) {
+            secret ?: run {
+                val prefs = context.applicationContext
+                    .getSharedPreferences(SECRET_PREFS, Context.MODE_PRIVATE)
+                val saved = prefs.getString(SECRET_KEY, null)
+                    ?.let { runCatching { Base64.decode(it, Base64.NO_WRAP) }.getOrNull() }
+                    ?.takeIf { it.size == SECRET_BYTES }
+                saved ?: ByteArray(SECRET_BYTES).also {
+                    SecureRandom().nextBytes(it)
+                    prefs.edit().putString(SECRET_KEY, Base64.encodeToString(it, Base64.NO_WRAP)).apply()
+                }
+            }.also { secret = it }
+        }
+
+        private fun sign(context: Context, url: String): String {
+            val mac = Mac.getInstance("HmacSHA256")
+            mac.init(SecretKeySpec(secret(context), "HmacSHA256"))
+            return mac.doFinal(url.toByteArray()).take(SIGNATURE_BYTES)
+                .joinToString("") { "%02x".format(it) }
         }
 
         /** Checked as OkHttp (which downloads it) reads the address, with nothing odd in it. */

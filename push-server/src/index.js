@@ -177,7 +177,12 @@ export class Hub extends DurableObject {
   async fetch(request) {
     const url = new URL(request.url);
     try {
-      if (url.pathname === "/" || url.pathname === "/status") return this.status();
+      // a body is read whole before its size is checked: a huge one is refused by its header
+      const length = Number(request.headers.get("content-length") || "0");
+      if (length > SYNC_MAX_BODY) return text("Too large", 413);
+      if (url.pathname === "/" || url.pathname === "/status") {
+        return this.status(await this.isApp(request));
+      }
       if (url.pathname === "/register" && request.method === "POST") {
         return await this.register(request, url);
       }
@@ -200,8 +205,33 @@ export class Hub extends DurableObject {
     }
   }
 
-  status() {
-    return json({
+  /**
+   * The app and the owner's workflows carry a key that comes from the Firebase key the server
+   * has (as for /release): what adds channels, creates sync groups or shows what is watched
+   * needs it. It is inside the APK, but stops anyone who only knows the public address.
+   */
+  async isApp(request) {
+    const account = this.account();
+    if (!account) return false;
+    this.appKey ??= await sha256Hex("videoprime-app:" + account.private_key);
+    return safeEqual(request.headers.get("x-app-key") || "", this.appKey);
+  }
+
+  status(full) {
+    // eight counts each time: kept for a minute (the address is public, crawlers ask for "/")
+    const now = Date.now();
+    if (!this.statusCache || now - this.statusCache.at > 60_000) {
+      this.statusCache = { at: now, body: this.statusBody() };
+    }
+    if (full) return json(this.statusCache.body);
+    const { ok, firebase, twitch, youtubeChannels, youtubeSubscribed, twitchChannels,
+      twitchSubscribed } = this.statusCache.body;
+    return json({ ok, firebase, twitch, youtubeChannels, youtubeSubscribed, twitchChannels,
+      twitchSubscribed });
+  }
+
+  statusBody() {
+    return ({
       ok: true,
       firebase: this.account() !== null,
       twitch: this.twitchConfigured(),
@@ -235,8 +265,12 @@ export class Hub extends DurableObject {
       parsed = null;
     }
     if (!parsed) return text("Bad request", 400);
+    // without the app's key only channels already watched are kept alive (an old APK does that
+    // too): anyone else could fill the server with made-up channels and the owner's new ones
+    // would no longer fit
+    const app = await this.isApp(request);
     // the maintenance (a cron, without a request) needs the public address for the callbacks
-    this.put("origin", url.origin);
+    if (app && url.protocol === "https:") this.put("origin", url.origin);
 
     const now = Date.now();
     let ytRoom = MAX_YOUTUBE - this.count("SELECT COUNT(*) AS n FROM yt");
@@ -244,7 +278,7 @@ export class Hub extends DurableObject {
       const known = this.count("SELECT COUNT(*) AS n FROM yt WHERE channel = ?", channel) > 0;
       if (known) {
         this.sql.exec("UPDATE yt SET last_seen = ? WHERE channel = ?", now, channel);
-      } else if (ytRoom-- > 0) {
+      } else if (app && ytRoom-- > 0) {
         this.sql.exec("INSERT INTO yt (channel, last_seen, state) VALUES (?, ?, 'new')", channel, now);
       }
     }
@@ -253,7 +287,7 @@ export class Hub extends DurableObject {
       const known = this.count("SELECT COUNT(*) AS n FROM tw WHERE login = ?", login) > 0;
       if (known) {
         this.sql.exec("UPDATE tw SET last_seen = ? WHERE login = ?", now, login);
-      } else if (twRoom-- > 0) {
+      } else if (app && twRoom-- > 0) {
         this.sql.exec("INSERT INTO tw (login, last_seen, state) VALUES (?, ?, 'new')", login, now);
       }
     }
@@ -267,6 +301,7 @@ export class Hub extends DurableObject {
     for (const [key, entry] of this.registrations) {
       if (now - entry.since > HOUR) this.registrations.delete(key);
     }
+    if (this.registrations.size > 10_000) this.registrations.clear();
     const entry = this.registrations.get(address) ?? { since: now, count: 0 };
     entry.count++;
     this.registrations.set(address, entry);
@@ -290,7 +325,9 @@ export class Hub extends DurableObject {
     const topic = url.searchParams.get("hub.topic");
     const challenge = url.searchParams.get("hub.challenge") || "";
     if (topic !== youtubeFeedUrl(channel) || !this.account()) return text("Unknown topic", 404);
-    if (url.searchParams.get("k") !== (await this.callbackKey(channel))) return text("Bad key", 403);
+    if (!safeEqual(url.searchParams.get("k") || "", await this.callbackKey(channel))) {
+      return text("Bad key", 403);
+    }
     const row = this.sql.exec("SELECT state FROM yt WHERE channel = ?", channel).toArray()[0];
     const known = row !== undefined;
     if (mode === "subscribe") {
@@ -553,6 +590,7 @@ export class Hub extends DurableObject {
     const ip = request.headers.get("cf-connecting-ip") || "";
     const route = url.pathname.slice("/sync/".length);
     if (route === "create" && request.method === "POST") {
+      if (!(await this.isApp(request))) return text("Forbidden", 403);
       if (!this.allow(this.creations, ip, MAX_CREATE_PER_HOUR)) return text("Too many", 429);
       return this.syncCreate(await this.readJson(request));
     }

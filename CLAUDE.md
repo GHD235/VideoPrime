@@ -110,6 +110,8 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   `references/rewrite-imports.sh` no se ejecuta solo); de https://github.com/skydoves/compose-performance-skills (1b32f81)
   `configuring-lazy-prefetch` y `optimizing-lazy-layouts`. OJO con `jetpack-compose-performance`: no añadir
   `@Immutable`/`@Stable` a modelos con listas. Descartadas del mismo sitio: cámara, relojes, XR, Play, cobros, iOS, IA.
+- **security-audit de Cloudflare** (https://github.com/cloudflare/security-audit-skill, MIT; usada el 2026-12-10 desde el
+  scratchpad, no instalada): auditoría por fases con revisores independientes. Para repetirla, clonarla de nuevo.
 - Probadas y descartadas: **claude-octopus** (reparte trabajo a Codex/Gemini/
   Perplexity: sin sus claves no hace nada; ~30 hooks en cada llamada y escribe en `~/.claude`).
   También descartada **REA** (https://github.com/morluto/rea, ingeniería inversa por MCP: JADX/Ghidra;
@@ -2400,6 +2402,24 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   ≥15 s más o cambió la red (`Network.getNetworkHandle`); un 403 en el mismo punto y la misma red salta como antes. Los
   fallos de descodificador siguen con un intento. No se pudo probar con red real (la IP del entorno está bloqueada por
   YouTube ahora mismo). Sin probar en el coche.
+- 2026-12-10 (218): Auditoría de seguridad con la skill de Cloudflare (https://github.com/cloudflare/security-audit-skill,
+  perfil rápido, 3 revisores: servidor, partes de la app que otras apps pueden abrir, CI). Arreglado: (1) servidor: cualquiera
+  podía llenar `/register` con canales inventados (5000/2000) y los nuevos del usuario ya no entraban, crear grupos de
+  sincronización sin límite y ver en `/status` qué canales mira. Ahora hay una clave de la app = sha256("videoprime-app:" +
+  clave privada de FCM) (como `/release`): la calcula `videoprime-apk.yml` → `BuildConfig.PUSH_APP_KEY` y la app la manda en
+  la cabecera `x-app-key` (`InstantPush` /register, `SyncApi`). Sin clave, `/register` solo refresca canales ya vigilados (las
+  APK viejas siguen funcionando) y no cambia `origin` (además solo https); `/sync/create` pide la clave; `/status` sin clave
+  da solo cifras (los workflows de estado mandan la clave) y se guarda 60 s (cada visita eran 8 recuentos); cuerpo >2 MB
+  rechazado por su cabecera; `k` de WebSub con comparación de tiempo constante. (2) `CarArt` (exportado): cualquier app
+  podía hacerle bajar imágenes de esos servidores y, por el tiempo de respuesta, saber qué miniaturas estaban en caché (qué
+  se vio); ahora cada dirección lleva una firma HMAC con un secreto de la instalación (prefs `pulseplay_carart`). (3) CI de la
+  APK: checkout sin dejar el token en `.git/config`, el keystore se borra al acabar Gradle y `android-emulator-runner` fijado
+  por SHA. Sin arreglar (bajo, explicado al usuario): la clave va dentro de la APK pública (frena a quien solo sabe la
+  dirección), la anotación de "estado de avisos" es pública en un repo público, un aparato vinculado no se puede echar
+  desde otro, dependencias de Gradle sin verificación, wrangler sin lockfile, workflows heredados de NewPipe activos
+  (labeler con `@main` en `pull_request_target`), la copia semanal en almacenamiento compartido (solo legible por otras
+  apps en Android ≤9) y los receptores exportados del reproductor de NewPipe. ORDEN: el servidor ya acepta la cabecera y
+  sin ella sigue sirviendo a las APK viejas.
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy

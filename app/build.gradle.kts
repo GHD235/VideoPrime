@@ -63,6 +63,7 @@ fun firebaseOptions(text: String): Map<String, String> {
 val pushServerUrl = providers.environmentVariable("VIDEOPRIME_PUSH_URL").orNull
     ?: providers.gradleProperty("videoprimePushUrl").orNull
     ?: ""
+val pushAppKey = providers.environmentVariable("VIDEOPRIME_APP_KEY").orNull ?: ""
 val normalizedWorkingBranch = workingBranch
     .replaceFirst("^[^A-Za-z]+".toRegex(), "")
     .replace("[^0-9A-Za-z]+".toRegex(), "")
@@ -100,6 +101,8 @@ configure<ApplicationExtension> {
             buildConfigField("String", key, "\"${firebaseConfig[key].orEmpty()}\"")
         }
         buildConfigField("String", "PUSH_SERVER_URL", "\"${pushServerUrl.trimEnd('/')}\"")
+        // the push server's key for the app (from the Firebase key, as /release): hex only
+        buildConfigField("String", "PUSH_APP_KEY", "\"${pushAppKey.filter { it.isLetterOrDigit() }}\"")
     }
 
     buildTypes {
