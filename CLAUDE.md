@@ -2432,6 +2432,14 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   de la lista. `populateBookmarks` quita elementos con el mismo id. El duplicado en sí no se encontró en el código (la
   consulta no repite listas): probable efecto de los redibujados seguidos; si sigue, mirar si hay una lista local y otra
   guardada de YouTube con el mismo nombre. Sin probar en el coche.
+- 2026-12-13 (220): "La tele tarda en cargar la app y va más lenta al moverse por la interfaz; antes iba mejor". Lo
+  que cambió en ese camino fue la entrada 211: (a) la memoria de imágenes bajó del 25 % al 12,5 % del heap (en la tele
+  ~24 MB: al bajar por el Inicio las portadas se echaban y se volvían a descodificar) y (b) `App.onTrimMemory` vaciaba
+  imágenes e `InfoCache` con `TRIM_MEMORY_BACKGROUND`, que en la tele (y en Android 14+) llega CADA vez que la app deja
+  de verse → al volver se descodificaba todo otra vez. Ahora vuelve el 25 % (por defecto de Coil; el búfer de ExoPlayer
+  ya está limitado a 64 MB en la tele) y al salir solo se queda la mitad de las imágenes; se vacían solo con
+  `TRIM_MEMORY_MODERATE`+ o `RUNNING_CRITICAL` (memoria de verdad escasa), y `UI_HIDDEN` no toca nada. Se quedan
+  ARGB_8888 y el resto de la 211. Sin probar en la tele.
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy

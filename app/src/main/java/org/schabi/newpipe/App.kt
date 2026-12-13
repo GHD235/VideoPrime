@@ -174,32 +174,27 @@ open class App :
     }
 
     /**
-     * PulsePlay: gives memory back when Android asks for it. Leaving the app's screens, the
-     * images kept in memory go down to half (coming back, the ones on screen are drawn again from
-     * the disk cache, not downloaded); when memory runs low they go entirely, and in the background
-     * (where the app may be closed) so do the videos, channels and lists kept in memory (they
-     * are asked again when opened). What is playing is not touched.
+     * PulsePlay: gives memory back when Android asks for it, without throwing away what makes
+     * the app quick to come back to. Leaving the screen (which on recent Android and on TVs
+     * arrives as BACKGROUND every time) only halves the images kept in memory; they and the
+     * videos, channels and lists kept in memory go entirely only when memory really runs out.
+     * (Emptying everything on every exit made reopening the app on the TV slow: every cover had
+     * to be decoded again.) What is playing is not touched.
      */
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         val images = runCatching { imageLoader.memoryCache }.getOrNull()
-        @Suppress("DEPRECATION") // the RUNNING_* levels still arrive before Android 14
+        @Suppress("DEPRECATION") // the RUNNING_* and MODERATE levels still arrive before Android 14
         when {
-            level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND -> {
-                images?.clear()
-                InfoCache.getInstance().clearCache()
-            }
-
-            // while it is in use (maybe playing): the images go, but the next songs' info stays
-            level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW ||
+            level >= ComponentCallbacks2.TRIM_MEMORY_MODERATE ||
                 level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL -> {
                 images?.clear()
                 InfoCache.getInstance().trimCache()
             }
 
-            level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN -> {
+            level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND ||
+                level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW -> {
                 images?.let { it.trimToSize(it.maxSize / 2) }
-                InfoCache.getInstance().trimCache()
             }
         }
     }
@@ -216,9 +211,9 @@ open class App :
         // PulsePlay: always full colour (ARGB_8888): NewPipe used RGB_565 on "low RAM" devices,
         // which bands gradients and dark covers. The memory goes down by other means: images are
         // decoded at the size of the view that shows them (Coil's default for views and Compose)
-        // and the cache in memory is an eighth of the app's memory (Coil's default is a quarter);
-        // the disk cache below stays as big as it was, so a cover thrown out of memory comes
-        // back quickly
+        // and the cache in memory is a quarter of the app's memory (Coil's default: an eighth made
+        // the TV decode covers again while scrolling); the disk cache below stays as big as it was,
+        // so a cover thrown out of memory comes back quickly
         .memoryCache {
             MemoryCache.Builder()
                 .maxSizePercent(this, IMAGE_MEMORY_PERCENT)
@@ -444,7 +439,7 @@ open class App :
         private const val IMAGE_MAX_REQUESTS = 64
         private const val IMAGE_MAX_REQUESTS_PER_HOST = 16
         private const val IMAGE_DISK_PERCENT = 0.05
-        private const val IMAGE_MEMORY_PERCENT = 0.125
+        private const val IMAGE_MEMORY_PERCENT = 0.25
         private const val RX_IO_KEEP_ALIVE_PROPERTY = "rx3.io-keep-alive-time"
         private const val RX_IO_KEEP_ALIVE_SECONDS = "10"
         private const val IMAGE_DISK_MIN_BYTES = 64L * 1024 * 1024
