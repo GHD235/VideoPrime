@@ -38,6 +38,10 @@ abstract class StreamDAO : BasicDAO<StreamEntity> {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     internal abstract fun silentInsertAllInternal(streams: List<StreamEntity>): List<Long>
 
+    /** PulsePlay: the known length of a stream in seconds (0 or less when unknown). */
+    @Query("SELECT MAX(duration) FROM streams WHERE url = :url AND service_id = :serviceId")
+    abstract fun getDuration(serviceId: Int, url: String): Long?
+
     @Query("SELECT COUNT(*) != 0 FROM streams WHERE url = :url AND service_id = :serviceId")
     internal abstract fun exists(serviceId: Int, url: String): Boolean
 

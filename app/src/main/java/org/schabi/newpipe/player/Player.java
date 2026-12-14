@@ -1823,7 +1823,7 @@ public final class Player implements PlaybackListener, Listener {
             // same network: YouTube blocks it for other apps -> another version of the song
             if (item.getServiceId() == YouTube.getServiceId()
                     && AlternateVersion.isAlbumTrack(item.getUploader())
-                    && AlternateVersion.markRefused(item.getUrl())) {
+                    && AlternateVersion.markRefused(item.getUrl(), item.getDuration())) {
                 Log.w(TAG, "HTTP " + code + " again for an album track: another version");
                 reloadWithFreshInfo();
                 return true;

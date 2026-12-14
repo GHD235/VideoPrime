@@ -2448,6 +2448,11 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   10 min) y se vuelve a leer: `ExtractorHelper.getStreamInfo` busca otra versión de la canción (`AlternateVersion.find`,
   guardada en `InfoCache` con la dirección original) y sigue desde el mismo segundo; si no hay otra versión, la lectura de
   siempre y, si vuelve a fallar, el error de antes. Sin probar en el móvil.
+  El usuario: "que sea la misma canción, luego me suenan diferentes" (videoclips con intro, otra mezcla…). Ahora
+  `AlternateVersion` (también el caso "no disponible" de la 132) solo acepta otra subida con la MISMA duración que la
+  original (±2 s, en el resultado de búsqueda y en la info cargada); la duración sale de la cola (`markRefused(url,
+  duración)`) o de la BD (`StreamDAO.getDuration`); si no se sabe, no se pone ninguna otra. Primero las subidas de audio
+  (otro canal "- Topic" o "audio" en el título).
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy
