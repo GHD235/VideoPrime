@@ -46,6 +46,35 @@ object AlternateVersion {
     /** Songs with no alternate found lately: the queue and prefetch ask for them again. */
     private val noAlternate = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
+    /** Songs whose addresses YouTube refused (403) even when asked again: see [markRefused]. */
+    private val refused = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    /**
+     * An album track that YouTube does give addresses for but then refuses to serve (403 again
+     * with fresh ones, same place, same network): the next reading of it looks for another
+     * version, as when it is reported not available. Once per song within a few minutes.
+     *
+     * @return whether it was not marked lately (so a new attempt is worth it)
+     */
+    @JvmStatic
+    fun markRefused(url: String): Boolean {
+        val now = System.currentTimeMillis()
+        val at = refused[url]
+        if (at != null && now - at < NO_ALTERNATE_MILLIS) return false
+        if (refused.size > 200) refused.clear()
+        refused[url] = now
+        return true
+    }
+
+    @JvmStatic
+    fun isRefused(url: String): Boolean {
+        val at = refused[url] ?: return false
+        return System.currentTimeMillis() - at < NO_ALTERNATE_MILLIS
+    }
+
+    @JvmStatic
+    fun isAlbumTrack(uploader: String?): Boolean = uploader?.endsWith(TOPIC) == true
+
     @JvmStatic
     fun canHelp(serviceId: Int, error: Throwable): Boolean = serviceId == ServiceList.YouTube.serviceId &&
         (

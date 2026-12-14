@@ -138,6 +138,7 @@ import org.schabi.newpipe.util.NavigationHelper;
 import org.schabi.newpipe.util.SerializedCache;
 import org.schabi.newpipe.util.StreamTypeUtil;
 import org.schabi.newpipe.util.image.CoilHelper;
+import org.schabi.newpipe.videoprime.AlternateVersion;
 import org.schabi.newpipe.videoprime.AutoRadio;
 import org.schabi.newpipe.videoprime.sync.SyncManager;
 import org.schabi.newpipe.videoprime.CarText;
@@ -1818,6 +1819,15 @@ public final class Player implements PlaybackListener, Listener {
         }
         final PlayQueueItem item = playQueue.getItem();
         if (!retryAllowed(item.getUrl(), true)) {
+            // an album track refused again with fresh addresses, at the same point and on the
+            // same network: YouTube blocks it for other apps -> another version of the song
+            if (item.getServiceId() == YouTube.getServiceId()
+                    && AlternateVersion.isAlbumTrack(item.getUploader())
+                    && AlternateVersion.markRefused(item.getUrl())) {
+                Log.w(TAG, "HTTP " + code + " again for an album track: another version");
+                reloadWithFreshInfo();
+                return true;
+            }
             return false;
         }
         // only the service and HTTP code: the address itself carries tokens

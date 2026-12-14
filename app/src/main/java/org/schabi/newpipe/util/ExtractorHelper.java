@@ -142,7 +142,7 @@ public final class ExtractorHelper {
             // remote's focus in advance) is waited for, not read a second time in parallel
             return checkCache(forceLoad, serviceId, url, InfoCache.Type.STREAM,
                     Single.fromCallable(() -> InFlightInfo.load(serviceId + ":" + url,
-                            () -> StreamInfo.getInfo(NewPipe.getService(serviceId), url))));
+                            () -> readStream(serviceId, url))));
         })
                 .onErrorResumeNext(error -> {
                     final StreamInfo offline = OfflineMusic.offlineStreamInfo(app, serviceId, url);
@@ -164,6 +164,28 @@ public final class ExtractorHelper {
                     }
                     return Single.error(error);
                 });
+    }
+
+    /**
+     * PulsePlay: reads a stream; an album track whose addresses YouTube refused even fresh
+     * (403) is replaced by another version of it if there is one (stored in the cache under
+     * the original address, so it is looked for once).
+     *
+     * @param serviceId the service
+     * @param url       the stream
+     * @return its information (or that of another version of the song)
+     * @throws Exception if it cannot be read
+     */
+    private static StreamInfo readStream(final int serviceId, final String url)
+            throws Exception {
+        if (serviceId == ServiceList.YouTube.getServiceId()
+                && AlternateVersion.isRefused(url)) {
+            final StreamInfo other = AlternateVersion.find(serviceId, url);
+            if (other != null) {
+                return other;
+            }
+        }
+        return StreamInfo.getInfo(NewPipe.getService(serviceId), url);
     }
 
     public static Single<ChannelInfo> getChannelInfo(final int serviceId, final String url,

@@ -2440,6 +2440,14 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   ya está limitado a 64 MB en la tele) y al salir solo se queda la mitad de las imágenes; se vacían solo con
   `TRIM_MEMORY_MODERATE`+ o `RUNNING_CRITICAL` (memoria de verdad escasa), y `UI_HIDDEN` no toca nada. Se quedan
   ARGB_8888 y el resto de la 211. Sin probar en la tele.
+- 2026-12-14 (221): Informe del móvil: 403 de googlevideo a mitad de OU0s6PIh28c ("A contraluz", canal "Fito y
+  Fitipaldis - Topic"). El reintento con direcciones nuevas (entradas 64/217) ya se hizo y volvió a dar 403 en el mismo
+  punto y la misma red. Desde el entorno ese vídeo da "no disponible" (IP bloqueada; dQw4w9WgXcQ sí carga), así que no se
+  pudo reproducir. Es una pista de álbum como la de Pignoise (entrada 132), pero aquí YouTube da direcciones y luego no las
+  sirve. Ahora, en una canción "- Topic" con ese segundo 403, `AlternateVersion.markRefused` (una vez por canción cada
+  10 min) y se vuelve a leer: `ExtractorHelper.getStreamInfo` busca otra versión de la canción (`AlternateVersion.find`,
+  guardada en `InfoCache` con la dirección original) y sigue desde el mismo segundo; si no hay otra versión, la lectura de
+  siempre y, si vuelve a fallar, el error de antes. Sin probar en el móvil.
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy
