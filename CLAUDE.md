@@ -2460,6 +2460,10 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   `VideoPrimeSmokeTest.inspectAskedVideo` lista sus formatos, entrega, itag, tamaño, rangos init/index y si se puede crear
   el manifiesto DASH de cada pista). Sospecha sin confirmar: el 4K de un vídeo tan largo en la tele (2160p por el tope del
   panel). Pedido al usuario: qué sale, si el móvil lo reproduce y si en la tele va eligiendo 1080p a mano.
+  Luego cargó solo al volver a intentarlo. Causa probable: en la tele el vídeo con el foco se lee por adelantado
+  (`StreamPrefetch.onFocused`) y, al pulsar OK, `InFlightInfo` esperaba esa lectura y devolvía SU error (o esperaba sin
+  límite si se quedaba atascada). Ahora quien espera lo hace 12 s como mucho y, si la otra lectura falla o no acaba, lee
+  el vídeo por su cuenta. Revisado por agente.
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy

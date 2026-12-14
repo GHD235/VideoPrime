@@ -1,10 +1,11 @@
 package org.schabi.newpipe.videoprime
 
-import java.io.InterruptedIOException
 import java.util.concurrent.CancellationException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.FutureTask
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 /**
  * PulsePlay: one reading of a video at a time. On the TV the video under the remote's focus is
@@ -14,7 +15,8 @@ import java.util.concurrent.FutureTask
  *
  * The callers already run on background threads (they block on the network anyway). If the
  * reading they waited for was cancelled (the advance reading stops when the home screen goes),
- * they do their own.
+ * they do their own; also if it failed or takes more than 12 s (a reading the user asked for
+ * never ends with the error or the wait of the one in advance).
  */
 object InFlightInfo {
     private val running = ConcurrentHashMap<String, FutureTask<Any>>()
@@ -39,41 +41,33 @@ object InFlightInfo {
             }
         }
         val result = try {
-            other.get()
+            other.get(WAIT_SECONDS, TimeUnit.SECONDS)
         } catch (e: InterruptedException) {
             // this waiter was told to stop: it does not read the video itself
             Thread.currentThread().interrupt()
             throw e
+        } catch (e: TimeoutException) {
+            // the other reading is stuck (a slow or dead connection): read it here
+            null
         } catch (e: CancellationException) {
             null
         } catch (e: ExecutionException) {
-            val cause = e.cause
-            // only when the reading waited for was cancelled is it done again here
-            if (cause == null || !wasCancelled(cause)) throw (cause as? Exception) ?: e
+            // the other reading failed (or was cancelled): this one was asked for by the user,
+            // so it gets its own try instead of showing someone else's error (a failure of the
+            // reading in advance on the TV made a video not open until it was tried again)
             null
         }
         @Suppress("UNCHECKED_CAST")
         return (result as T?) ?: loader.load()
     }
 
+    /** How long a reading waits for the same one already going before doing its own. */
+    private const val WAIT_SECONDS = 12L
+
     @Suppress("UNCHECKED_CAST")
     private fun <T> unwrap(task: FutureTask<Any>): T = try {
         task.get() as T
     } catch (e: ExecutionException) {
         throw (e.cause as? Exception) ?: e
-    }
-
-    private fun wasCancelled(error: Throwable): Boolean {
-        var e: Throwable? = error
-        repeat(8) {
-            when (e) {
-                null -> return false
-
-                is InterruptedException, is InterruptedIOException, is CancellationException ->
-                    return true
-            }
-            e = e?.cause
-        }
-        return false
     }
 }
