@@ -9,6 +9,11 @@ name: "PulsePlay: vigilancia"
 
 on:
   workflow_dispatch:
+    inputs:
+      video:
+        description: "Enlace de un vídeo concreto que revisar (opcional)"
+        required: false
+        default: ""
   schedule:
     # todos los días a las 7:17 (hora de España en verano)
     - cron: "17 5 * * *"
@@ -47,6 +52,7 @@ jobs:
         working-directory: NewPipeExtractor
         env:
           VIDEOPRIME_SMOKE: "1"
+          VIDEOPRIME_VIDEO: ${{ inputs.video }}
         run: |
           ./gradlew :extractor:test \
             -Dorg.gradle.welcome=never \
