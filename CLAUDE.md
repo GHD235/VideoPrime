@@ -2453,6 +2453,13 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   original (±2 s, en el resultado de búsqueda y en la info cargada); la duración sale de la cola (`markRefused(url,
   duración)`) o de la BD (`StreamDAO.getDuration`); si no se sabe, no se pone ninguna otra. Primero las subidas de audio
   (otro canal "- Topic" o "audio" en el título).
+- 2026-12-14 (222): "En la tele no carga un vídeo, el resto sí": "REENCUENTROS INCREÍBLES 🥳 - Grand Theft Auto VI #10"
+  de IlloJuan (glmphQTU93o): directo emitido hace 3 días, 5 h 48 min, en 4K. La vigilancia de ese momento dio YouTube y
+  Twitch bien y upstream no traía arreglos de YouTube. No se pudo leer el vídeo ni desde el entorno ni desde GitHub (las
+  dos IP bloqueadas por YouTube). Nuevo: la vigilancia acepta a mano un enlace (`workflow_dispatch` con `video`; el test
+  `VideoPrimeSmokeTest.inspectAskedVideo` lista sus formatos, entrega, itag, tamaño, rangos init/index y si se puede crear
+  el manifiesto DASH de cada pista). Sospecha sin confirmar: el 4K de un vídeo tan largo en la tele (2160p por el tope del
+  panel). Pedido al usuario: qué sale, si el móvil lo reproduce y si en la tele va eligiendo 1080p a mano.
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy
