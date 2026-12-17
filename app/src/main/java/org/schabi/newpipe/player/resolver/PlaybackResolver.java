@@ -44,6 +44,7 @@ import org.schabi.newpipe.player.mediaitem.MediaItemTag;
 import org.schabi.newpipe.player.mediaitem.StreamInfoTag;
 import org.schabi.newpipe.util.DeviceUtils;
 import org.schabi.newpipe.util.StreamTypeUtil;
+import org.schabi.newpipe.videoprime.RefusedFormats;
 import org.schabi.newpipe.videoprime.TwitchLowLatency;
 
 import java.io.ByteArrayInputStream;
@@ -342,6 +343,7 @@ public interface PlaybackResolver extends Resolver<StreamInfo, MediaSource> {
         final Map<Integer, VideoStream> byHeight = new LinkedHashMap<>();
         for (final VideoStream stream : videoOnly) {
             if (stream == top || !isAdaptiveCandidate(stream)
+                    || RefusedFormats.isRefused(streamInfo.getUrl(), stream.getItagItem().id)
                     || stream.getFormat() != top.getFormat()
                     || !family.equals(codecFamily(stream.getItagItem().getCodec()))) {
                 continue;

@@ -139,6 +139,7 @@ import org.schabi.newpipe.util.SerializedCache;
 import org.schabi.newpipe.util.StreamTypeUtil;
 import org.schabi.newpipe.util.image.CoilHelper;
 import org.schabi.newpipe.videoprime.AlternateVersion;
+import org.schabi.newpipe.videoprime.RefusedFormats;
 import org.schabi.newpipe.videoprime.AutoRadio;
 import org.schabi.newpipe.videoprime.sync.SyncManager;
 import org.schabi.newpipe.videoprime.CarText;
@@ -1818,7 +1819,18 @@ public final class Player implements PlaybackListener, Listener {
             return false;
         }
         final PlayQueueItem item = playQueue.getItem();
+        // which format was refused (with the adaptive quality, maybe one of the lower ones):
+        // the adaptive set is built again without it
+        final int itag = RefusedFormats.itagOf(
+                ((HttpDataSource.InvalidResponseCodeException) error.getCause()).dataSpec.uri);
+        final int refusals = itag < 0 ? 0 : RefusedFormats.refuse(item.getUrl(), itag);
         if (!retryAllowed(item.getUrl(), true)) {
+            // a format refused for the first time: playing on without it may work
+            if (refusals == 1) {
+                Log.w(TAG, "HTTP " + code + " for another format: playing on without it");
+                reloadWithFreshInfo();
+                return true;
+            }
             // an album track refused again with fresh addresses, at the same point and on the
             // same network: YouTube blocks it for other apps -> another version of the song
             if (item.getServiceId() == YouTube.getServiceId()

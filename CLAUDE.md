@@ -2464,6 +2464,14 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   (`StreamPrefetch.onFocused`) y, al pulsar OK, `InFlightInfo` esperaba esa lectura y devolvía SU error (o esperaba sin
   límite si se quedaba atascada). Ahora quien espera lo hace 12 s como mucho y, si la otra lectura falla o no acaba, lee
   el vídeo por su cuenta. Revisado por agente.
+- 2026-12-17 (223): Informe del móvil: 403 de googlevideo en un trozo DASH (`ContainerMediaChunk`) a mitad de 3sVvKO6QYko
+  (vídeo normal de "NOTICIAS ILUSTRADAS", del día anterior), tras agotar los reintentos con direcciones nuevas (mismo
+  punto, misma red). Sospecha (no se pudo leer el vídeo: IP del entorno bloqueada): con la calidad adaptativa (entrada
+  197) el vídeo suena de varias resoluciones y YouTube rechaza UNA de ellas; las direcciones nuevas no sirven porque el
+  reproductor vuelve a elegirla en el mismo punto. `videoprime/RefusedFormats.kt`: cada 403 apunta el itag de la dirección
+  rechazada (`dataSpec.uri`, por id de vídeo, 30 min) y `PlaybackResolver.buildYoutubeAdaptiveVideoSource` monta el juego
+  sin las resoluciones inferiores rechazadas; con los reintentos agotados, un formato rechazado por primera vez da otro
+  intento (`Player.retryWithFreshAddresses`); el mismo formato rechazado otra vez = error como antes. Sin probar en el móvil.
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy
