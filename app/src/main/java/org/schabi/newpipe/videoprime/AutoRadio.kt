@@ -8,6 +8,8 @@ import io.reactivex.rxjava3.core.Single
 import io.reactivex.rxjava3.disposables.Disposable
 import io.reactivex.rxjava3.schedulers.Schedulers
 import java.lang.ref.WeakReference
+import java.util.Collections
+import java.util.IdentityHashMap
 import org.schabi.newpipe.R
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.playlist.PlaylistInfo
@@ -17,6 +19,7 @@ import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.StreamType
 import org.schabi.newpipe.player.Player
 import org.schabi.newpipe.player.playqueue.PlayQueue
+import org.schabi.newpipe.player.playqueue.PlayQueueItem
 import org.schabi.newpipe.player.playqueue.SinglePlayQueue
 
 /**
@@ -35,6 +38,12 @@ object AutoRadio {
     private var radioQueue = WeakReference<PlayQueue>(null)
     private var loading: Disposable? = null
     private var loadingFor = WeakReference<PlayQueue>(null)
+
+    /** The radio songs added to [radioQueue] (by identity: the same song may also be in the list). */
+    private val radioItems: MutableSet<PlayQueueItem> = Collections.newSetFromMap(IdentityHashMap())
+
+    /** Whether [radioQueue] was a playlist or a queue (not a single song) before the radio. */
+    private var startedFromList = false
 
     /** The song whose radio was last added: not asked for again (if it brought nothing new). */
     private var lastSeed: String? = null
@@ -69,7 +78,11 @@ object AutoRadio {
         // the id first: a song whose id cannot be read leaves nothing marked
         val videoId = runCatching { YoutubeStreamLinkHandlerFactory.getInstance().getId(info.url) }
             .getOrNull() ?: return isRadio
-        if (starts) radioQueue = WeakReference(queue)
+        if (starts) {
+            radioQueue = WeakReference(queue)
+            radioItems.clear()
+            startedFromList = queue.size() > 1
+        }
         lastSeed = info.url
         loadingFor = WeakReference(queue)
         loading = Single.fromCallable { radioOf(videoId) }
@@ -111,7 +124,33 @@ object AutoRadio {
                     present.add(it.url)
             }
         if (fresh.isEmpty()) return
-        queue.append(SinglePlayQueue(fresh, 0).streams)
+        val items = SinglePlayQueue(fresh, 0).streams
+        radioItems.addAll(items)
+        queue.append(items)
         Log.i(TAG, "${fresh.size} songs added to the radio")
+    }
+
+    /**
+     * Called right before a queue is shuffled. If the radio was added after the last song of a
+     * playlist and that playlist is still playing, the radio songs not played yet are taken out
+     * first: shuffling must only mix the playlist's own songs. The radio comes back when the last
+     * song of the shuffled playlist starts. A radio started from one song is shuffled as it is.
+     */
+    @JvmStatic
+    fun beforeShuffle(queue: PlayQueue) {
+        if (radioQueue.get() !== queue || !startedFromList) return
+        val current = queue.item
+        if (current != null && radioItems.contains(current)) return // already in the radio
+        val streams = queue.streams
+        // a list of 2 songs or fewer is not shuffled: keep its radio (it would not come back)
+        if (streams.count { it === current || !radioItems.contains(it) } <= 2) return
+        if (loadingFor.get() === queue) loading?.dispose()
+        for (i in streams.indices.reversed()) {
+            val item = streams[i]
+            if (item !== current && radioItems.contains(item)) queue.remove(i)
+        }
+        radioQueue = WeakReference(null)
+        radioItems.clear()
+        lastSeed = null
     }
 }

@@ -2472,6 +2472,13 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   rechazada (`dataSpec.uri`, por id de vídeo, 30 min) y `PlaybackResolver.buildYoutubeAdaptiveVideoSource` monta el juego
   sin las resoluciones inferiores rechazadas; con los reintentos agotados, un formato rechazado por primera vez da otro
   intento (`Player.retryWithFreshAddresses`); el mismo formato rechazado otra vez = error como antes. Sin probar en el móvil.
+- 2026-12-18 (224): Coche: al poner aleatorio dentro de una lista salían canciones que no eran de la lista. La radio
+  automática (entrada 206) añade canciones parecidas cuando EMPIEZA la última canción de la lista (también si se tocó
+  la última para empezar) y el aleatorio las mezclaba con las de la lista. Ahora `AutoRadio` recuerda qué canciones
+  añadió (por identidad) y `AutoRadio.beforeShuffle` (desde `Player.onShuffleModeEnabledChanged`, antes de
+  `playQueue.shuffle()`) quita las que aún no sonaron si la radio salió de una lista y lo que suena es de la lista; la
+  radio vuelve cuando empieza la última canción de la lista ya mezclada. Una radio de una sola canción se mezcla tal
+  cual. Sin compilar en local (contenedor nuevo; lo compila el CI). Sin probar en el coche.
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy

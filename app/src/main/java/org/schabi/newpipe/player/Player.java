@@ -1478,6 +1478,7 @@ public final class Player implements PlaybackListener, Listener {
 
         if (playQueue != null) {
             if (shuffleModeEnabled) {
+                AutoRadio.beforeShuffle(playQueue);
                 playQueue.shuffle();
             } else {
                 playQueue.unshuffle();
