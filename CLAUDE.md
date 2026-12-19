@@ -2479,6 +2479,10 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   `playQueue.shuffle()`) quita las que aún no sonaron si la radio salió de una lista y lo que suena es de la lista; la
   radio vuelve cuando empieza la última canción de la lista ya mezclada. Una radio de una sola canción se mezcla tal
   cual. Sin compilar en local (contenedor nuevo; lo compila el CI). Sin probar en el coche.
+- 2026-12-19 (225): Informe del móvil (y "en la tele igual"): al abrir un canal, "Could not get short view count" (6
+  veces) en la pestaña de Shorts: YouTube no da el número de visitas de algunos Shorts y el extractor lanzaba un error que
+  marcaba la página entera. Extractor `01500ab2`: `YoutubeShortsLockupInfoItemExtractor` y `YoutubeReelInfoItemExtractor`
+  devuelven -1 (desconocido) sin texto y usan `isNoViewsText` (también "Sin visualizaciones"). Sin probar en aparatos.
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy
