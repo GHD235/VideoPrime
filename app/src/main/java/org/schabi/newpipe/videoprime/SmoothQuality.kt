@@ -7,6 +7,7 @@ import com.google.android.exoplayer2.Tracks
 import com.google.android.exoplayer2.analytics.AnalyticsListener
 import com.google.android.exoplayer2.decoder.DecoderReuseEvaluation
 import com.google.android.exoplayer2.trackselection.DefaultTrackSelector
+import org.schabi.newpipe.player.mediaitem.MediaItemTag
 
 /**
  * PulsePlay: the network side of "highest resolution but smooth" is the adaptive selection
@@ -99,11 +100,10 @@ class SmoothQuality(
     }
 
     /** The page address of a loaded video in the player, or null (placeholder, error). */
-    fun urlOf(mediaItem: com.google.android.exoplayer2.MediaItem?): String? =
-        org.schabi.newpipe.player.mediaitem.MediaItemTag.from(mediaItem)
-            .flatMap { it.maybeStreamInfo }
-            .map { it.url }
-            .orElse(null)
+    fun urlOf(mediaItem: com.google.android.exoplayer2.MediaItem?): String? {
+        val info = MediaItemTag.from(mediaItem).flatMap { it.maybeStreamInfo }
+        return info.map { it.url }.orElse(null)
+    }
 
     private fun applyCap(lower: Format) {
         capped = true
