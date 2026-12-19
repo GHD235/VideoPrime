@@ -30,6 +30,10 @@ class SmoothQuality(
     private var lastStrikeAt = 0L
     private var formatAt = 0L
 
+    /** The video whose decoder failed at a resolution: its lower cap survives the reload. */
+    private var failedUrl: String? = null
+    private var failedCap: Format? = null
+
     /** Called (main thread) when the resolution that plays changes. */
     var onChange: Runnable? = null
 
@@ -39,6 +43,8 @@ class SmoothQuality(
 
     /** Back to the top (a new video, or a new player). */
     fun reset() {
+        failedUrl = null
+        failedCap = null
         lastStrikeAt = 0L
         current = null
         heights = emptyList()
@@ -56,7 +62,57 @@ class SmoothQuality(
         mediaItem: com.google.android.exoplayer2.MediaItem?,
         reason: Int
     ) {
+        // only a loaded video counts: a reload first shows a placeholder while it reads the
+        // information again, and that must not drop the cap of the video that failed
+        val url = urlOf(mediaItem)
+        val cap = failedCap
+        if (cap != null && url == null) {
+            return
+        }
+        if (cap != null && url == failedUrl) {
+            // the same video loaded again after its decoder failed: it keeps the lower cap
+            lastStrikeAt = 0L
+            current = null
+            applyCap(cap)
+            return
+        }
         reset()
+    }
+
+    /**
+     * The device could not start (or keep) decoding [failedHeight] (some TVs list 4K for their
+     * decoder but cannot open it with the memory they have): for this video the quality is
+     * capped at the next resolution down of the adaptive set, so it can be loaded again from
+     * the same second instead of stopping with an error. Only once per resolution; false when
+     * there is nothing lower (a single fixed stream) or it was already tried.
+     */
+    fun capAfterDecoderFailure(url: String, failedHeight: Int): Boolean {
+        val lower = heights.firstOrNull { it.height < failedHeight } ?: return false
+        if (url == failedUrl && (failedCap?.height ?: Int.MAX_VALUE) <= lower.height) {
+            return false
+        }
+        failedUrl = url
+        failedCap = lower
+        applyCap(lower)
+        note("quality ${failedHeight}p could not be decoded: capped at ${label(lower)}")
+        return true
+    }
+
+    /** The page address of a loaded video in the player, or null (placeholder, error). */
+    fun urlOf(mediaItem: com.google.android.exoplayer2.MediaItem?): String? =
+        org.schabi.newpipe.player.mediaitem.MediaItemTag.from(mediaItem)
+            .flatMap { it.maybeStreamInfo }
+            .map { it.url }
+            .orElse(null)
+
+    private fun applyCap(lower: Format) {
+        capped = true
+        trackSelector.setParameters(
+            trackSelector.buildUponParameters().setMaxVideoSize(
+                minOf(baseMaxSide, lower.width.takeIf { it > 0 } ?: Int.MAX_VALUE),
+                minOf(baseMaxSide, lower.height)
+            )
+        )
     }
 
     override fun onTracksChanged(eventTime: AnalyticsListener.EventTime, tracks: Tracks) {
@@ -107,13 +163,10 @@ class SmoothQuality(
         }
         lastStrikeAt = 0L
         val lower = heights.firstOrNull { it.height < format.height } ?: return
-        capped = true
-        trackSelector.setParameters(
-            trackSelector.buildUponParameters().setMaxVideoSize(
-                minOf(baseMaxSide, lower.width.takeIf { it > 0 } ?: Int.MAX_VALUE),
-                minOf(baseMaxSide, lower.height)
-            )
-        )
+        applyCap(lower)
+        if (failedCap != null) {
+            failedCap = lower // a reload of this video keeps the stricter cap
+        }
         note("quality ${label(format)} too heavy for this device: capped at ${label(lower)}")
     }
 

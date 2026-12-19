@@ -74,7 +74,9 @@ import androidx.preference.PreferenceManager;
 
 import com.google.android.exoplayer2.C;
 import com.google.android.exoplayer2.DefaultRenderersFactory;
+import com.google.android.exoplayer2.ExoPlaybackException;
 import com.google.android.exoplayer2.ExoPlayer;
+import com.google.android.exoplayer2.Format;
 import com.google.android.exoplayer2.PlaybackException;
 import com.google.android.exoplayer2.PlaybackParameters;
 import com.google.android.exoplayer2.Player.PositionInfo;
@@ -87,6 +89,7 @@ import com.google.android.exoplayer2.trackselection.DefaultTrackSelector;
 import com.google.android.exoplayer2.trackselection.MappingTrackSelector;
 import com.google.android.exoplayer2.upstream.DefaultBandwidthMeter;
 import com.google.android.exoplayer2.upstream.HttpDataSource;
+import com.google.android.exoplayer2.util.MimeTypes;
 import com.google.android.exoplayer2.video.VideoSize;
 
 import org.schabi.newpipe.videoprime.PipLog;
@@ -1778,7 +1781,7 @@ public final class Player implements PlaybackListener, Listener {
                 reloadPlayQueueManager();
                 break;
             default:
-                if (retryAfterDecoderFailure(error)) {
+                if (retryAfterDecoderFailure(error) || stepDownAfterDecoderFailure(error)) {
                     isCatchableException = true;
                     break;
                 }
@@ -1929,6 +1932,46 @@ public final class Player implements PlaybackListener, Listener {
         }
         Log.w(TAG, "Decoder failed in the middle of the stream: starting it again", error);
         reloadWithFreshInfo();
+        return true;
+    }
+
+    /**
+     * PulsePlay: the video decoder could not open or keep a resolution (seen on TVs with 4K
+     * videos: the decoder lists 4K but fails with the memory the TV has; the phone played the
+     * same video). With the adaptive quality there is a lower resolution of the same codec:
+     * capped there for this video and loaded again from the same second, instead of stopping
+     * with an error. Each resolution down is tried once; when nothing lower is left, the error
+     * as before.
+     *
+     * @param error the playback error
+     * @return whether playback was started again at a lower resolution
+     */
+    private boolean stepDownAfterDecoderFailure(@NonNull final PlaybackException error) {
+        switch (error.errorCode) {
+            case PlaybackException.ERROR_CODE_DECODER_INIT_FAILED:
+            case PlaybackException.ERROR_CODE_DECODING_FAILED:
+            case PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES:
+            case PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED:
+                break;
+            default:
+                return false;
+        }
+        if (!(error instanceof ExoPlaybackException) || exoPlayerIsNull() || playQueue == null
+                || playQueue.getItem() == null) {
+            return false;
+        }
+        final String url = smoothQuality.urlOf(simpleExoPlayer.getCurrentMediaItem());
+        final Format format = ((ExoPlaybackException) error).rendererFormat;
+        if (url == null || format == null || !MimeTypes.isVideo(format.sampleMimeType)
+                || format.height <= 0
+                || !smoothQuality.capAfterDecoderFailure(url, format.height)) {
+            return false;
+        }
+        Log.w(TAG, "Video decoder failed at " + format.height + "p: going one step down",
+                error);
+        setRecovery();
+        reloadPlayQueueManager();
+        onBuffering();
         return true;
     }
 

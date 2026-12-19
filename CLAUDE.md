@@ -2483,6 +2483,15 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   veces) en la pestaña de Shorts: YouTube no da el número de visitas de algunos Shorts y el extractor lanzaba un error que
   marcaba la página entera. Extractor `01500ab2`: `YoutubeShortsLockupInfoItemExtractor` y `YoutubeReelInfoItemExtractor`
   devuelven -1 (desconocido) sin texto y usan `isNoViewsText` (también "Sin visualizaciones"). Sin probar en aparatos.
+- 2026-12-19 (226): "Probé todo lo legal en USA" de Nil Ojeda (DM_8hvbK5m8) va en el móvil y no en la tele. No se pudo
+  leer el vídeo (IP del entorno y de GitHub bloqueadas por YouTube; la vigilancia con `video` dio "no eres un bot"). Es
+  4K, como el de IlloJuan (entrada 222). Sospecha: el descodificador de la tele (TCL, 1,8 GB) dice que admite 4K pero no
+  puede abrirlo. Ahora, con la calidad adaptativa, un fallo del descodificador de vídeo (init, descodificación tras el
+  reintento de la 203, formato que excede o no admitido) limita la calidad al escalón de debajo para ESE vídeo
+  (`SmoothQuality.capAfterDecoderFailure`, se mantiene al recargar aunque pase por el marcador de carga) y lo vuelve a
+  cargar desde el mismo segundo (`Player.stepDownAfterDecoderFailure`); cada escalón una vez, sin nada más abajo el error
+  de antes; el siguiente vídeo vuelve a la máxima. Pedido al usuario qué sale en la tele (error, círculo, negro). Sin
+  probar en la tele.
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy
