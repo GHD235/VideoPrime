@@ -2492,6 +2492,16 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   cargar desde el mismo segundo (`Player.stepDownAfterDecoderFailure`); cada escalón una vez, sin nada más abajo el error
   de antes; el siguiente vídeo vuelve a la máxima. Pedido al usuario qué sale en la tele (error, círculo, negro). Sin
   probar en la tele.
+- 2026-12-21 (227): Coche: canciones que se paran con 403 de googlevideo a los ~30 s o a mitad (ywHfk8xvzwQ y otras);
+  en el móvil la misma canción iba. Es el fallo general de NewPipe #13824 ("HTTP 403 after some time… poToken enforcement
+  on VISIONOS client", abierto desde septiembre, decenas de duplicados en diciembre; 0.29.4 no lo arregla y el
+  mantenedor dice que hace falta un cambio grande en app y extractor). Lo único que la gente ve que sirve es reiniciar
+  la app (sesión nueva). Ahora, en cada 403 de YouTube, `Player.retryWithFreshAddresses` borra la visitorData guardada
+  (`YoutubeParsingHelper.clearVisitorDataCache`, la app la reutilizaba 10 min entre canciones) para que las direcciones
+  nuevas salgan con otra sesión; si vuelve a fallar en el mismo punto y la misma red, un intento más con sesión nueva
+  (`firstRetryFor("session:"…)`) antes de rendirse; y hasta 10 reintentos por canción en 5 min (antes 4, siguen
+  pidiendo ≥15 s sonando o cambio de red entre uno y otro). No arregla la causa (vigilar #13824 y traer su arreglo
+  cuando salga). Sin probar en el coche.
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy

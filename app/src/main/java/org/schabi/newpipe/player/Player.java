@@ -101,6 +101,7 @@ import org.schabi.newpipe.error.ErrorInfo;
 import org.schabi.newpipe.error.ErrorUtil;
 import org.schabi.newpipe.error.UserAction;
 import org.schabi.newpipe.extractor.Image;
+import org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper;
 import org.schabi.newpipe.extractor.stream.AudioStream;
 import org.schabi.newpipe.extractor.stream.StreamInfo;
 import org.schabi.newpipe.extractor.stream.StreamType;
@@ -1828,7 +1829,22 @@ public final class Player implements PlaybackListener, Listener {
         final int itag = RefusedFormats.itagOf(
                 ((HttpDataSource.InvalidResponseCodeException) error.getCause()).dataSpec.uri);
         final int refusals = itag < 0 ? 0 : RefusedFormats.refuse(item.getUrl(), itag);
+        final boolean youtube = item.getServiceId() == YouTube.getServiceId();
+        if (youtube) {
+            // YouTube now refuses (403) a stream after about 30-60 s when its session asks for
+            // a token the app cannot give (NewPipe #13824, all NewPipe-based apps); restarting
+            // the app "fixes" it for a while because the session starts again. The same here:
+            // the fresh addresses are asked with a new visitor session, not the kept one
+            YoutubeParsingHelper.clearVisitorDataCache();
+        }
         if (!retryAllowed(item.getUrl(), true)) {
+            // refused again at the same point: once more with a brand new session (above),
+            // before giving up on the song
+            if (youtube && firstRetryFor("session:" + item.getUrl())) {
+                Log.w(TAG, "HTTP " + code + " again: fresh addresses with a new session");
+                reloadWithFreshInfo();
+                return true;
+            }
             // a format refused for the first time: playing on without it may work
             if (refusals == 1) {
                 Log.w(TAG, "HTTP " + code + " for another format: playing on without it");
@@ -1837,8 +1853,7 @@ public final class Player implements PlaybackListener, Listener {
             }
             // an album track refused again with fresh addresses, at the same point and on the
             // same network: YouTube blocks it for other apps -> another version of the song
-            if (item.getServiceId() == YouTube.getServiceId()
-                    && AlternateVersion.isAlbumTrack(item.getUploader())
+            if (youtube && AlternateVersion.isAlbumTrack(item.getUploader())
                     && AlternateVersion.markRefused(item.getUrl(), item.getDuration())) {
                 Log.w(TAG, "HTTP " + code + " again for an album track: another version");
                 reloadWithFreshInfo();
@@ -2160,7 +2175,7 @@ public final class Player implements PlaybackListener, Listener {
     private static final long FRESH_ADDRESS_RETRY_MILLIS = 5 * 60 * 1000;
     /** Played this much since the last fresh addresses: a new refusal is worth another try. */
     private static final long PLAYED_ON_MILLIS = 15_000;
-    private static final int MAX_FRESH_ADDRESSES_PER_STREAM = 4;
+    private static final int MAX_FRESH_ADDRESSES_PER_STREAM = 10;
 
     private static final class FreshRetry {
         long firstTime; // the window of the cap counts from the first attempt
