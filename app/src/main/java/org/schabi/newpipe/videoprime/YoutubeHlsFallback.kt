@@ -123,8 +123,7 @@ object YoutubeHlsFallback {
 
     private data class Rendition(val uri: String, val group: String?, val default: Boolean)
 
-    private fun attribute(line: String, name: String): String? =
-        Regex("""[:,]$name="([^"]*)"""").find(line)?.groupValues?.get(1)
+    private fun attribute(line: String, name: String): String? = Regex("""[:,]$name="([^"]*)"""").find(line)?.groupValues?.get(1)
 
     private fun recentlyCapped(): Boolean = cappedAt != 0L &&
         SystemClock.elapsedRealtime() - cappedAt < STICKY_MILLIS

@@ -247,16 +247,15 @@ object OfflineMusic {
         return audioStreamOf(context, item)
     }
 
-    private fun audioStreamOf(context: Context, item: OfflineItem): AudioStream =
-        AudioStream.Builder()
-            .setId(Stream.ID_UNKNOWN)
-            .setContent(File(dir(context), item.file).toURI().toString(), true)
-            .setMediaFormat(
-                MediaFormat.getFromSuffix(item.file.substringAfterLast('.')) ?: MediaFormat.M4A
-            )
-            .setDeliveryMethod(DeliveryMethod.PROGRESSIVE_HTTP)
-            .setAverageBitrate(AudioStream.UNKNOWN_BITRATE)
-            .build()
+    private fun audioStreamOf(context: Context, item: OfflineItem): AudioStream = AudioStream.Builder()
+        .setId(Stream.ID_UNKNOWN)
+        .setContent(File(dir(context), item.file).toURI().toString(), true)
+        .setMediaFormat(
+            MediaFormat.getFromSuffix(item.file.substringAfterLast('.')) ?: MediaFormat.M4A
+        )
+        .setDeliveryMethod(DeliveryMethod.PROGRESSIVE_HTTP)
+        .setAverageBitrate(AudioStream.UNKNOWN_BITRATE)
+        .build()
 
     /** The song is marked as listened to now, so it is kept longer. */
     private fun markPlayed(context: Context, item: OfflineItem) {
