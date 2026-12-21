@@ -22,6 +22,7 @@ import org.schabi.newpipe.player.helper.PlayerHelper;
 import org.schabi.newpipe.player.mediaitem.MediaItemTag;
 import org.schabi.newpipe.player.mediaitem.StreamInfoTag;
 import org.schabi.newpipe.util.ListHelper;
+import org.schabi.newpipe.videoprime.YoutubeHlsFallback;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -69,6 +70,14 @@ public class VideoPlaybackResolver implements PlaybackResolver {
         if (liveSource != null) {
             streamSourceType = SourceType.LIVE_STREAM;
             return liveSource;
+        }
+
+        // PulsePlay: YouTube refuses its usual addresses after ~1 MB in this session -> its HLS
+        // playlist (video up to 2160p and audio in pieces of a few seconds, adaptive)
+        if (YoutubeHlsFallback.shouldUse(info)) {
+            streamSourceType = SourceType.VIDEO_WITH_AUDIO_OR_AUDIO_ONLY;
+            return PlaybackResolver.buildYoutubeHlsSource(dataSource, info.getHlsUrl(),
+                    StreamInfoTag.of(info));
         }
 
         final List<MediaSource> mediaSources = new ArrayList<>();

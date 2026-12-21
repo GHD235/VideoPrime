@@ -149,6 +149,7 @@ import org.schabi.newpipe.videoprime.sync.SyncManager;
 import org.schabi.newpipe.videoprime.CarText;
 import org.schabi.newpipe.videoprime.CoverArt;
 import org.schabi.newpipe.videoprime.OfflineMusic;
+import org.schabi.newpipe.videoprime.YoutubeHlsFallback;
 
 import java.util.HashMap;
 import java.util.List;
@@ -1836,6 +1837,20 @@ public final class Player implements PlaybackListener, Listener {
             // the app "fixes" it for a while because the session starts again. The same here:
             // the fresh addresses are asked with a new visitor session, not the kept one
             YoutubeParsingHelper.clearVisitorDataCache();
+            // the usual addresses only serve the first ~1 MB in this session: the same video
+            // through its HLS playlist from the same second (see YoutubeHlsFallback)
+            // (not for live streams, which never go through it, nor without an HLS playlist)
+            final StreamInfo current = getCurrentStreamInfo().orElse(null);
+            if (code == 403 && current != null
+                    && !StreamTypeUtil.isLiveStream(current.getStreamType())
+                    && !current.getHlsUrl().isEmpty()
+                    && YoutubeHlsFallback.onRefused(item.getUrl(), current.getUrl(),
+                    ((HttpDataSource.InvalidResponseCodeException) error.getCause()).dataSpec.uri)
+                    && firstRetryFor("hls:" + item.getUrl())) {
+                Log.w(TAG, "HTTP 403 from YouTube: playing on through HLS");
+                reloadWithFreshInfo();
+                return true;
+            }
         }
         if (!retryAllowed(item.getUrl(), true)) {
             // refused again at the same point: once more with a brand new session (above),

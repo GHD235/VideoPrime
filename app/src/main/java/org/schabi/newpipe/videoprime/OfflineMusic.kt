@@ -216,18 +216,7 @@ object OfflineMusic {
     @JvmStatic
     fun offlineStreamInfo(context: Context, serviceId: Int, url: String): StreamInfo? {
         val item = find(context, serviceId, url) ?: return null
-        update(context) { index ->
-            index.copy(
-                items = index.items.map {
-                    if (it === item || it.url == item.url && it.serviceId == item.serviceId) {
-                        it.copy(lastPlayed = System.currentTimeMillis())
-                    } else {
-                        it
-                    }
-                }
-            )
-        }
-        val fileUrl = File(dir(context), item.file).toURI().toString()
+        markPlayed(context, item)
         val info = StreamInfo(
             item.serviceId,
             item.url,
@@ -240,18 +229,48 @@ object OfflineMusic {
         info.uploaderName = item.uploader
         info.duration = item.duration
         info.thumbnails = ImageStrategy.dbUrlToImageList(item.thumbnailUrl)
-        info.audioStreams = listOf(
-            AudioStream.Builder()
-                .setId(Stream.ID_UNKNOWN)
-                .setContent(fileUrl, true)
-                .setMediaFormat(
-                    MediaFormat.getFromSuffix(item.file.substringAfterLast('.')) ?: MediaFormat.M4A
-                )
-                .setDeliveryMethod(DeliveryMethod.PROGRESSIVE_HTTP)
-                .setAverageBitrate(AudioStream.UNKNOWN_BITRATE)
-                .build()
-        )
+        info.audioStreams = listOf(audioStreamOf(context, item))
         return info
+    }
+
+    /**
+     * PulsePlay: the saved copy of a song as an audio stream, for playback in the background or
+     * in the car even with network: it does not depend on YouTube's addresses, which can be
+     * refused (403) in the middle of a song. Not on the main thread (reads the index).
+     *
+     * @return the stream, or null if the song is not saved
+     */
+    @JvmStatic
+    fun savedAudioStream(context: Context, serviceId: Int, url: String): AudioStream? {
+        val item = find(context, serviceId, url) ?: return null
+        markPlayed(context, item)
+        return audioStreamOf(context, item)
+    }
+
+    private fun audioStreamOf(context: Context, item: OfflineItem): AudioStream =
+        AudioStream.Builder()
+            .setId(Stream.ID_UNKNOWN)
+            .setContent(File(dir(context), item.file).toURI().toString(), true)
+            .setMediaFormat(
+                MediaFormat.getFromSuffix(item.file.substringAfterLast('.')) ?: MediaFormat.M4A
+            )
+            .setDeliveryMethod(DeliveryMethod.PROGRESSIVE_HTTP)
+            .setAverageBitrate(AudioStream.UNKNOWN_BITRATE)
+            .build()
+
+    /** The song is marked as listened to now, so it is kept longer. */
+    private fun markPlayed(context: Context, item: OfflineItem) {
+        update(context) { index ->
+            index.copy(
+                items = index.items.map {
+                    if (it === item || it.url == item.url && it.serviceId == item.serviceId) {
+                        it.copy(lastPlayed = System.currentTimeMillis())
+                    } else {
+                        it
+                    }
+                }
+            )
+        }
     }
 
     /**

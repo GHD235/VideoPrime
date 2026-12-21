@@ -579,6 +579,26 @@ public interface PlaybackResolver extends Resolver<StreamInfo, MediaSource> {
 
 
     //region YouTube media sources
+
+    /**
+     * PulsePlay: a YouTube video (not live) from its HLS playlist, used when YouTube refuses the
+     * usual addresses beyond ~1 MB (see {@code YoutubeHlsFallback}).
+     *
+     * @param dataSource the player's data sources
+     * @param playlistUrl the master or the audio-only playlist
+     * @param metadata    the tag of the item
+     * @return the source
+     */
+    static MediaSource buildYoutubeHlsSource(final PlayerDataSource dataSource,
+                                             final String playlistUrl,
+                                             final MediaItemTag metadata) {
+        return dataSource.getYoutubeHlsMediaSourceFactory()
+                .setAllowChunklessPreparation(true)
+                .createMediaSource(new MediaItem.Builder()
+                        .setTag(metadata)
+                        .setUri(Uri.parse(playlistUrl))
+                        .build());
+    }
     private static MediaSource createYoutubeMediaSource(final Stream stream,
                                                         final StreamInfo streamInfo,
                                                         final PlayerDataSource dataSource,

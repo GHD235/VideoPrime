@@ -89,6 +89,7 @@ import org.schabi.newpipe.util.external_communication.KoreUtils;
 import org.schabi.newpipe.util.external_communication.ShareUtils;
 import org.schabi.newpipe.videoprime.PlayPauseDrawable;
 import org.schabi.newpipe.videoprime.VideoPip;
+import org.schabi.newpipe.videoprime.YoutubeHlsFallback;
 import org.schabi.newpipe.views.player.PlayerFastSeekOverlay;
 
 import java.util.Collections;
@@ -1299,17 +1300,22 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
 
                 case VIDEO_STREAM:
                 case POST_LIVE_STREAM:
-                    if (player.getCurrentMetadata() != null
+                    // PulsePlay: through YouTube's HLS playlist there is video but no list of
+                    // qualities (the playlist adapts on its own)
+                    final boolean hls = !player.isAudioOnly()
+                            && YoutubeHlsFallback.shouldUse(info);
+                    if (!hls && (player.getCurrentMetadata() != null
                             && player.getCurrentMetadata().getMaybeQuality().isEmpty()
                             || (info.getVideoStreams().isEmpty()
-                            && info.getVideoOnlyStreams().isEmpty())) {
+                            && info.getVideoOnlyStreams().isEmpty()))) {
                         break;
                     }
 
-                    buildQualityMenu();
-                    buildAudioTrackMenu();
-
-                    binding.qualityTextView.setVisibility(View.VISIBLE);
+                    if (!hls) {
+                        buildQualityMenu();
+                        buildAudioTrackMenu();
+                        binding.qualityTextView.setVisibility(View.VISIBLE);
+                    }
                     binding.surfaceView.setVisibility(View.VISIBLE);
                     // fallthrough
                 default:

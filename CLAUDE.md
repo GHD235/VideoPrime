@@ -2502,6 +2502,27 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   (`firstRetryFor("session:"…)`) antes de rendirse; y hasta 10 reintentos por canción en 5 min (antes 4, siguen
   pidiendo ≥15 s sonando o cambio de red entre uno y otro). No arregla la causa (vigilar #13824 y traer su arreglo
   cuando salga). Sin probar en el coche.
+- 2026-12-21 (228): "Si la canción está guardada sin conexión, ¿por qué falla?" y "hay que eliminar ese error" (403 a
+  mitad de canción, #13824). (1) Con red la app ignoraba la copia guardada (solo la usaba sin red o si fallaba la
+  primera lectura; el 403 llega a mitad). Ahora `AudioPlaybackResolver` (segundo plano/coche) suena SIEMPRE desde la
+  copia guardada si la hay (`OfflineMusic.savedAudioStream`), salvo con una pista de audio elegida a mano. (2) Medido con
+  red real (scratchpad `clients.py`, `pace.py`, `burst.py`; no se suben): con un cliente al que YouTube le exige el token
+  (aquí ANDROID_VR) una dirección `videoplayback` solo sirve el primer ~1,1 MB de cada formato (≈60-70 s de audio, menos
+  en vídeo): cualquier petición que llegue más lejos da 403, también con direcciones nuevas o pidiendo todo de golpe (va
+  por posición, no por tiempo). Desde aquí VISIONOS, IOS y ANDROID no tienen tope (YouTube lo aplica por sesión/red; en el
+  coche del usuario sí). La lista HLS de VISIONOS (`StreamInfo.getHlsUrl`, ya la daba el extractor) baja en trozos de
+  ~5 s con su propia dirección (sin `range`), mismo audio AAC (itag 234 sale del 140) y vídeo hasta 2160p VP9; se baja
+  bien con el POST y el agente de usuario de la app. `videoprime/YoutubeHlsFallback.kt`: tras un 403 de YouTube
+  (`Player.retryWithFreshAddresses`, antes que el resto de reintentos, una vez por vídeo cada 5 min) el vídeo se vuelve a
+  cargar por HLS desde el mismo segundo y, durante 3 h, todo YouTube (no directos) va por HLS: audio = solo la lista de
+  audio 234 (`audioPlaylistOf`, para no bajar vídeo en segundo plano), vídeo = la lista maestra adaptativa
+  (`PlaybackResolver.buildYoutubeHlsSource`, sin menú de calidades). Si la HLS también da 403, ese vídeo vuelve 30 min a lo
+  de siempre. SIN CONFIRMAR que la HLS se libre del tope en la red del usuario (aquí VISIONOS no tiene tope y no se pudo
+  reproducir): el registro de la ventana flotante apunta "youtube 403 -> HLS". Revisión (agente):
+  con HLS el reproductor no tiene lista de calidades y `VideoPlayerUi` salía antes de mostrar la imagen y la duración
+  (ahora solo se saltan los menús); los fallos de HLS van por id de vídeo (cola y vídeo pueden tener otra dirección,
+  p. ej. `AlternateVersion`); un 403 de un directo o sin lista HLS no activa nada. Por HLS se ignoran la calidad elegida
+  a mano y la pista de audio, y pasar de vídeo a segundo plano recarga (corte breve). Sin compilar en local (lo compila el CI).
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy
