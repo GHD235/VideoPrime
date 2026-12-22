@@ -1087,6 +1087,9 @@
         <item quantity="other">%d vídeos</item>
     </plurals>
     <string name="videoprime_auto_radio_title">Radio automática</string>
+    <string name="pulseplay_own_songs_title">Tus canciones del móvil</string>
+    <string name="pulseplay_own_songs_off">Toca para permitirlo: si una canción está bloqueada en YouTube, suena tu archivo de ella (comprado o descargado) si lo tienes</string>
+    <string name="pulseplay_own_songs_on">Permitido: si una canción está bloqueada en YouTube, suena tu archivo (mismo título y duración). Si YouTube la deja sonar, se usa la de YouTube</string>
     <string name="videoprime_auto_radio_summary">Al acabar una canción suelta, una lista o una cola en segundo plano (también en el coche), sigue con canciones parecidas de YouTube Music</string>
     <string name="pulseplay_match_frame_rate_title">Ajustar la tele al vídeo</string>
     <string name="pulseplay_match_frame_rate_summary">En la tele, la pantalla cambia a la frecuencia del vídeo (50 Hz para vídeos de 25/50 fps) para que el movimiento no vaya a saltos. Al cambiar, la pantalla puede ponerse negra un momento</string>

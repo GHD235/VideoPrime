@@ -2541,6 +2541,20 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   vuelve a verse). `InfoListAdapter.refreshStates` vuelve a leer el progreso de las filas visibles; lo llama
   `BaseListFragment` en `onStart` y al bajar/cerrar la página del vídeo (`PlayerSheetEvents.lowered`, otra vez a los
   1,2 s cuando ya se guardó el avance). Vale para canal, búsqueda, listas de YouTube y relacionados. Sin probar en el móvil.
+- 2026-12-22 (231): "En Mi Corazón Estarás" sin otra versión en YouTube (la de Disney Latinoamérica también rechazada en
+  el móvil, registro "alternate … refused"). Buscado en otras fuentes: SoundCloud tiene la oficial (cuenta de Merche
+  Macaria) solo como avance de 30 s ("SNIP", entera con Go+); Spotify/Apple/Deezer con DRM (no se rompe, ilegal y regla del
+  proyecto); la escena de la película (DisneySongSpainHD 3hIrkgMtrqM, 1:42) descartada por el usuario (no es la misma
+  grabación). Hosts de SoundCloud añadidos al entorno (soundcloud.com, api-v2/api-auth.soundcloud.com, a-v2.sndcdn.com,
+  cf-hls-media/cf-media.sndcdn.com, playback.media-streaming.soundcloud.cloud). Hecho, con la regla del usuario "que
+  siempre prevalezca la oficial": `videoprime/OwnSongs.kt`: solo cuando YouTube bloquea una canción "- Topic"
+  (`AlternateVersion.search`, ANTES de buscar otras subidas), suena un archivo del móvil con el mismo título (≤2
+  palabras de más), mismo artista si el archivo lo dice y la misma duración ±2 s: primero las descargas de la app (sin
+  permiso), luego la música del móvil (MediaStore, permiso `READ_MEDIA_AUDIO` / `READ_EXTERNAL_STORAGE` ≤32, que se
+  da en Ajustes → Vídeo y audio → "Tus canciones del móvil"). El StreamInfo es de YouTube con la dirección original
+  (historial y cola iguales) y audio `content://`; `PlaybackResolver` lo trata como archivo local. Si YouTube deja
+  sonar la canción, se usa YouTube. Para el usuario: comprar la canción sin DRM (Amazon Music, iTunes Store, 7digital).
+  Sin probar en el móvil.
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy

@@ -284,7 +284,7 @@ object OfflineMusic {
         if (!isEnabled(context) || !isSavable(info)) return
         // only songs, wherever they play (background, video player, car): see MusicDetector
         if (!MusicDetector.isSong(info)) return
-        if (info.audioStreams.any { it.content.startsWith("file:") }) return
+        if (info.audioStreams.any { it.content.startsWith("file:") || it.content.startsWith("content:") }) return
 
         val app = context.applicationContext
         io.execute { remember(app, info) }

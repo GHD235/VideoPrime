@@ -24,7 +24,8 @@ import org.schabi.newpipe.extractor.stream.StreamInfoItem
  * It must be the same recording, not just the same song: a video clip with an intro, a live
  * take or another mix sounds different. So the length must match the original's within
  * [MAX_LENGTH_DIFFERENCE] seconds (an official video with an intro is longer), and when the
- * original's length is not known nothing is played instead. Audio uploads come first.
+ * original's length is not known nothing is played instead. A file of the song on the phone
+ * ([OwnSongs]) comes first, then audio uploads.
  */
 object AlternateVersion {
     private const val TAG = "PulsePlayAlternate"
@@ -36,14 +37,14 @@ object AlternateVersion {
     private const val SAME_RECORDING_SECONDS = 1L
 
     /** Versions that are not the same recording, unless the original title says so. */
-    private val OTHER_RECORDINGS = listOf(
+    internal val OTHER_RECORDINGS = listOf(
         "karaoke", "cover", "instrumental", "remix", "live", "en directo", "en vivo",
         "acustic", "acoustic", "8d", "slowed", "speed up", "sped up", "reaction", "tutorial",
         "guitar", "guitarra", "piano"
     )
 
     private const val MAX_EXTRA_WORDS = 2
-    private val DECORATION = setOf(
+    internal val DECORATION = setOf(
         "video", "videoclip", "clip", "oficial", "official", "audio", "letra", "lyrics", "lyric",
         "hd", "hq", "4k", "remaster", "remastered", "remasterizado", "music", "musica", "con"
     )
@@ -134,6 +135,10 @@ object AlternateVersion {
                 error is GeographicRestrictionException
             )
 
+    /** The phone's songs may be read now: songs found without them are worth another try. */
+    @JvmStatic
+    fun forgetFailures() = noAlternate.clear()
+
     /** Blocking: returns another playable version of the song at [url], or null. */
     @JvmStatic
     fun find(serviceId: Int, url: String): StreamInfo? {
@@ -147,7 +152,7 @@ object AlternateVersion {
     }
 
     private fun search(serviceId: Int, url: String): StreamInfo? = runCatching {
-        val (title, author) = titleAndAuthor(url) ?: return null
+        val (title, author, authorUrl) = titleAndAuthor(url) ?: return null
         // only album tracks: for other videos a "similar" one could be something else entirely
         if (!author.endsWith(TOPIC)) return null
         val artist = author.removeSuffix(TOPIC).trim()
@@ -159,6 +164,16 @@ object AlternateVersion {
             PipLog.log("alternate \"$title\": length unknown")
             return null
         }
+        // a file of the song on the phone (bought, downloaded) is the official recording itself
+        OwnSongs.find(
+            App.instance,
+            url,
+            title,
+            author,
+            authorUrl,
+            wantedLength,
+            "https://i.ytimg.com/vi/$originalId/hqdefault.jpg"
+        )?.let { return it }
         val query = service.searchQHFactory.fromQuery(
             "$artist $title",
             listOf(YoutubeSearchQueryHandlerFactory.VIDEOS),
@@ -221,20 +236,20 @@ object AlternateVersion {
         return (if (namesArtist) 10 else 0) + (if (audio) 4 else 0) + (if (byArtist) 1 else 0) - extra * 2
     }
 
-    private fun hasWord(text: String, word: String) = " $text ".contains(" $word ")
+    internal fun hasWord(text: String, word: String) = " $text ".contains(" $word ")
 
     /** Title and channel from oEmbed, which still answers for blocked videos. */
-    private fun titleAndAuthor(url: String): Pair<String, String>? {
+    private fun titleAndAuthor(url: String): Triple<String, String, String?>? {
         val body = DownloaderImpl.getInstance().get(
             "https://www.youtube.com/oembed?format=json&url=" + URLEncoder.encode(url, "UTF-8")
         ).responseBody()
         val json = JsonParser.`object`().from(body)
         val title = json.getString("title") ?: return null
         val author = json.getString("author_name") ?: return null
-        return title to author
+        return Triple(title, author, json.getString("author_url"))
     }
 
-    private fun normalize(text: String): String = Normalizer.normalize(text.lowercase(), Normalizer.Form.NFD)
+    internal fun normalize(text: String): String = Normalizer.normalize(text.lowercase(), Normalizer.Form.NFD)
         .replace(MARKS, "")
         .replace(NOT_WORD, " ")
         .trim()

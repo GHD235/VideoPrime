@@ -328,7 +328,8 @@ public interface PlaybackResolver extends Resolver<StreamInfo, MediaSource> {
                                                        final String cacheKey,
                                                        final MediaItemTag metadata) {
         if (streamInfo.getService() != ServiceList.YouTube || !top.isVideoOnly()
-                || !isAdaptiveCandidate(top) || top.getContent().startsWith("file:")) {
+                || !isAdaptiveCandidate(top) || top.getContent().startsWith("file:")
+                || top.getContent().startsWith("content:")) {
             return null;
         }
         final ItagItem topItag = Objects.requireNonNull(top.getItagItem());
@@ -439,7 +440,9 @@ public interface PlaybackResolver extends Resolver<StreamInfo, MediaSource> {
                                         final String cacheKey,
                                         final MediaItemTag metadata) throws ResolverException {
         // VideoPrime: a YouTube song saved for offline use is a plain local file
-        final boolean isLocalFile = stream.isUrl() && stream.getContent().startsWith("file:");
+        // (PulsePlay: or a song file of the phone played instead of a blocked one)
+        final boolean isLocalFile = stream.isUrl() && (stream.getContent().startsWith("file:")
+                || stream.getContent().startsWith("content:"));
         if (streamInfo.getService() == ServiceList.YouTube && !isLocalFile) {
             return createYoutubeMediaSource(stream, streamInfo, dataSource, cacheKey, metadata);
         }

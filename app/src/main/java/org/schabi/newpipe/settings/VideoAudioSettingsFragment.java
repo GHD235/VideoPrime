@@ -1,17 +1,23 @@
 package org.schabi.newpipe.settings;
 
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.Resources;
+import android.net.Uri;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.text.format.DateUtils;
 import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.preference.ListPreference;
 import androidx.preference.Preference;
 
 import com.google.android.material.snackbar.Snackbar;
 
+import org.schabi.newpipe.videoprime.AlternateVersion;
+import org.schabi.newpipe.videoprime.OwnSongs;
 import org.schabi.newpipe.videoprime.PipLog;
 import org.schabi.newpipe.R;
 import org.schabi.newpipe.util.ListHelper;
@@ -22,6 +28,14 @@ import java.util.List;
 
 public class VideoAudioSettingsFragment extends BasePreferenceFragment {
     private SharedPreferences.OnSharedPreferenceChangeListener listener;
+    private boolean askedOwnSongs = false;
+    private final ActivityResultLauncher<String> ownSongsPermission = registerForActivityResult(
+            new ActivityResultContracts.RequestPermission(), granted -> {
+                if (granted) {
+                    AlternateVersion.forgetFailures();
+                }
+                updateOwnSongs();
+            });
 
     @Override
     public void onCreatePreferences(final Bundle savedInstanceState, final String rootKey) {
@@ -30,6 +44,24 @@ public class VideoAudioSettingsFragment extends BasePreferenceFragment {
         if (pipLog != null) {
             pipLog.setOnPreferenceClickListener(p -> {
                 PipLog.share(requireContext());
+                return true;
+            });
+        }
+
+        final Preference ownSongs = findPreference(getString(R.string.pulseplay_own_songs_key));
+        if (ownSongs != null) {
+            ownSongs.setOnPreferenceClickListener(p -> {
+                if (OwnSongs.canRead(requireContext())) {
+                    return true;
+                }
+                if (askedOwnSongs && !shouldShowRequestPermissionRationale(OwnSongs.permission())) {
+                    // refused for good: only the app's settings page can allow it now
+                    startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.fromParts("package", requireContext().getPackageName(), null)));
+                } else {
+                    askedOwnSongs = true;
+                    ownSongsPermission.launch(OwnSongs.permission());
+                }
                 return true;
             });
         }
@@ -189,7 +221,21 @@ public class VideoAudioSettingsFragment extends BasePreferenceFragment {
         super.onResume();
         getPreferenceManager().getSharedPreferences()
                 .registerOnSharedPreferenceChangeListener(listener);
+        updateOwnSongs();
+    }
 
+    /** PulsePlay: whether the app may see the phone's songs (see {@link OwnSongs}). */
+    private void updateOwnSongs() {
+        final Preference ownSongs = findPreference(getString(R.string.pulseplay_own_songs_key));
+        if (ownSongs != null && getContext() != null) {
+            final boolean allowed = OwnSongs.canRead(requireContext());
+            if (allowed) {
+                // maybe just allowed in the system's settings page
+                AlternateVersion.forgetFailures();
+            }
+            ownSongs.setSummary(allowed
+                    ? R.string.pulseplay_own_songs_on : R.string.pulseplay_own_songs_off);
+        }
     }
 
     @Override

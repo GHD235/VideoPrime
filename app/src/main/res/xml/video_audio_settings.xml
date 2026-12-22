@@ -84,6 +84,12 @@
         app:singleLineTitle="false"
         app:iconSpaceReserved="false"/>
 
+    <Preference
+        android:key="@string/pulseplay_own_songs_key"
+        android:title="@string/pulseplay_own_songs_title"
+        app:singleLineTitle="false"
+        app:iconSpaceReserved="false" />
+
     <SwitchPreferenceCompat
         android:defaultValue="true"
         android:key="@string/pulseplay_twitch_low_latency_key"
