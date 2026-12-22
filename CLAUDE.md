@@ -2523,6 +2523,15 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   (ahora solo se saltan los menús); los fallos de HLS van por id de vídeo (cola y vídeo pueden tener otra dirección,
   p. ej. `AlternateVersion`); un 403 de un directo o sin lista HLS no activa nada. Por HLS se ignoran la calidad elegida
   a mano y la pista de audio, y pasar de vídeo a segundo plano recarga (corte breve). Sin compilar en local (lo compila el CI).
+- 2026-12-22 (229): Informe del móvil: "En Mi Corazón Estarás" (KTIs5cki_cA, "Phil Collins - Topic", 1:40) daba UNPLAYABLE
+  "Este vídeo no está disponible" (bloqueo de la discográfica, como Pignoise en la entrada 132) y no se buscó otra versión:
+  desde la 221 hace falta la duración del original y solo se sabía tras un 403 o si estaba en la BD con la MISMA dirección
+  (los enlaces music.youtube.com se guardan como www). Ahora `PlayQueueItem.getStream` apunta la duración de la cola
+  (`AlternateVersion.rememberLength`) y `lengthOf` prueba también la dirección www y, si no, la busca en "Canciones" de
+  YouTube Music (sigue listando la pista bloqueada con su duración). Además, una subida que no nombra al artista (canal
+  de la película: "Tarzan - En Mi Corazón Estarás [Audio Latino]", WaltDisneyLAT, 1:41) se acepta solo con ±1 s de
+  diferencia, título de más de una palabra y nunca de otro canal "- Topic" (sería otro artista); las del artista van siempre antes. Con red real (búsqueda) esa es la única con la misma duración; el reproductor no se pudo
+  probar (IP del entorno bloqueada por YouTube). Sin probar en el móvil.
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy

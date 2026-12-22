@@ -33,6 +33,7 @@ object AlternateVersion {
     private const val MIN_SECONDS = 60L
     private const val MAX_SECONDS = 12 * 60L
     private const val MAX_LENGTH_DIFFERENCE = 2L
+    private const val SAME_RECORDING_SECONDS = 1L
 
     /** Versions that are not the same recording, unless the original title says so. */
     private val OTHER_RECORDINGS = listOf(
@@ -73,17 +74,47 @@ object AlternateVersion {
         val at = refused[url]
         if (at != null && now - at < NO_ALTERNATE_MILLIS) return false
         if (refused.size > 200) refused.clear()
-        if (lengths.size > 200) lengths.clear()
+        if (lengths.size > 500) lengths.clear()
         refused[url] = now
         if (lengthSeconds > 0) lengths[url] = lengthSeconds
         return true
     }
 
-    /** The original's length in seconds, or 0 when it is not known. */
-    private fun lengthOf(serviceId: Int, url: String): Long = lengths[url]
-        ?: runCatching {
-            NewPipeDatabase.getInstance(App.instance).streamDAO().getDuration(serviceId, url)
-        }.getOrNull() ?: 0L
+    /** The length of a queued song, for when it turns out blocked (see [lengthOf]). */
+    @JvmStatic
+    fun rememberLength(url: String, lengthSeconds: Long) {
+        if (lengthSeconds <= 0) return
+        if (lengths.size > 500) lengths.clear()
+        lengths[url] = lengthSeconds
+    }
+
+    /**
+     * The original's length in seconds, or 0 when it is not known: from the queue, the database
+     * (also under the www address: a music.youtube.com link is stored as www) or YouTube Music,
+     * whose song search still lists the blocked track with its length.
+     */
+    private fun lengthOf(serviceId: Int, url: String, id: String, title: String, artist: String): Long {
+        lengths[url]?.let { return it }
+        val dao = runCatching { NewPipeDatabase.getInstance(App.instance).streamDAO() }.getOrNull()
+        for (address in listOf(url, "https://www.youtube.com/watch?v=$id")) {
+            val seconds = runCatching { dao?.getDuration(serviceId, address) }.getOrNull() ?: 0L
+            if (seconds > 0) return seconds
+        }
+        return runCatching {
+            val service = NewPipe.getService(serviceId)
+            val query = service.searchQHFactory.fromQuery(
+                "$artist $title",
+                listOf(YoutubeSearchQueryHandlerFactory.MUSIC_SONGS),
+                ""
+            )
+            SearchInfo.getInfo(service, query).relatedItems
+                .filterIsInstance<StreamInfoItem>()
+                .firstOrNull { item ->
+                    runCatching { service.streamLHFactory.getId(item.url) }.getOrNull() == id
+                }
+                ?.duration
+        }.getOrNull()?.takeIf { it > 0 } ?: 0L
+    }
 
     private fun sameLength(seconds: Long, wanted: Long) = seconds > 0 && kotlin.math.abs(seconds - wanted) <= MAX_LENGTH_DIFFERENCE
 
@@ -120,18 +151,18 @@ object AlternateVersion {
         // only album tracks: for other videos a "similar" one could be something else entirely
         if (!author.endsWith(TOPIC)) return null
         val artist = author.removeSuffix(TOPIC).trim()
-        val wantedLength = lengthOf(serviceId, url)
+        val service = NewPipe.getService(serviceId)
+        val originalId = service.streamLHFactory.getId(url)
+        val wantedLength = lengthOf(serviceId, url, originalId, title, artist)
         if (wantedLength <= 0) {
             Log.i(TAG, "\"$title\" not available and its length is unknown: no other version")
             return null
         }
-        val service = NewPipe.getService(serviceId)
         val query = service.searchQHFactory.fromQuery(
             "$artist $title",
             listOf(YoutubeSearchQueryHandlerFactory.VIDEOS),
             ""
         )
-        val originalId = service.streamLHFactory.getId(url)
         val candidates = SearchInfo.getInfo(service, query).relatedItems
             .filterIsInstance<StreamInfoItem>()
             .filter {
@@ -161,7 +192,13 @@ object AlternateVersion {
         if (wantedTitle.isEmpty() || !name.contains(wantedTitle)) return null
         val byArtist = uploader.contains(wantedArtist) ||
             (uploader.isNotEmpty() && wantedArtist.contains(uploader))
-        if (!byArtist && !name.contains(wantedArtist)) return null
+        val namesArtist = byArtist || name.contains(wantedArtist)
+        // an upload that does not name the artist (a film's channel: "Tarzan - <song> [Audio]")
+        // only with the very same length: that is the same recording, not a cover
+        // (never another "- Topic" channel: that is another artist; nor a one-word title)
+        val sameRecording = kotlin.math.abs(item.duration - wantedLength) <= SAME_RECORDING_SECONDS
+        val otherTopic = item.uploaderName.orEmpty().endsWith(TOPIC)
+        if (!namesArtist && (!sameRecording || otherTopic || !wantedTitle.contains(' '))) return null
         if (OTHER_RECORDINGS.any { hasWord(name, it) && !hasWord(wantedTitle, it) }) return null
         val seconds = item.duration
         if (seconds > 0 && (seconds < MIN_SECONDS || seconds > MAX_SECONDS)) return null
@@ -172,7 +209,8 @@ object AlternateVersion {
         if (extra > MAX_EXTRA_WORDS) return null
         // the album track on another release, or the official audio: the very same recording
         val audio = item.uploaderName.orEmpty().endsWith(TOPIC) || hasWord(name, "audio")
-        return (if (audio) 4 else 0) + (if (byArtist) 1 else 0) - extra * 2
+        // the artist's own uploads always come first
+        return (if (namesArtist) 10 else 0) + (if (audio) 4 else 0) + (if (byArtist) 1 else 0) - extra * 2
     }
 
     private fun hasWord(text: String, word: String) = " $text ".contains(" $word ")
