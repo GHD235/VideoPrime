@@ -156,6 +156,7 @@ object AlternateVersion {
         val wantedLength = lengthOf(serviceId, url, originalId, title, artist)
         if (wantedLength <= 0) {
             Log.i(TAG, "\"$title\" not available and its length is unknown: no other version")
+            PipLog.log("alternate \"$title\": length unknown")
             return null
         }
         val query = service.searchQHFactory.fromQuery(
@@ -172,15 +173,22 @@ object AlternateVersion {
             .mapNotNull { item -> score(item, title, artist, wantedLength)?.let { item to it } }
             .sortedByDescending { it.second }
             .take(MAX_TRIES)
+        PipLog.log("alternate \"$title\" ${wantedLength}s: ${candidates.size} candidates")
         for ((item, _) in candidates) {
-            val info = runCatching { StreamInfo.getInfo(service, item.url) }.getOrNull()
+            val read = runCatching { StreamInfo.getInfo(service, item.url) }
+            val info = read.getOrNull()
             if (info != null && sameLength(info.duration, wantedLength)) {
                 Log.i(TAG, "\"$title\" not available, playing ${info.name}")
+                PipLog.log("alternate playing ${item.url} (${info.duration}s)")
                 return info
             }
+            PipLog.log(
+                "alternate ${item.url} refused: " +
+                    (read.exceptionOrNull()?.javaClass?.simpleName ?: "length ${info?.duration}")
+            )
         }
         null
-    }.getOrNull()
+    }.onFailure { PipLog.log("alternate search failed: ${it.javaClass.simpleName}") }.getOrNull()
 
     private fun score(item: StreamInfoItem, title: String, artist: String, wantedLength: Long): Int? {
         // the same recording: a clip with an intro or a different ending is longer or shorter

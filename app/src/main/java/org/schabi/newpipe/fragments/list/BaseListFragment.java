@@ -32,11 +32,15 @@ import org.schabi.newpipe.util.NavigationHelper;
 import org.schabi.newpipe.util.OnClickGesture;
 import org.schabi.newpipe.util.StateSaver;
 import org.schabi.newpipe.util.ThemeHelper;
+import org.schabi.newpipe.videoprime.PlayerSheetEvents;
 import org.schabi.newpipe.views.SuperScrollLayoutManager;
 
 import java.util.List;
 import java.util.Queue;
 import java.util.function.Supplier;
+
+import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
+import io.reactivex.rxjava3.disposables.Disposable;
 
 public abstract class BaseListFragment<I, N> extends BaseStateFragment<I>
         implements ListViewContract<I, N>, StateSaver.WriteRead,
@@ -53,6 +57,13 @@ public abstract class BaseListFragment<I, N> extends BaseStateFragment<I>
 
     protected InfoListAdapter infoListAdapter;
     protected RecyclerView itemsList;
+    @Nullable
+    private Disposable sheetLowered;
+    private final Runnable refreshWatchProgress = () -> {
+        if (itemsList != null && infoListAdapter != null) {
+            infoListAdapter.refreshStates(itemsList);
+        }
+    };
     private int focusedPosition = -1;
 
     /*//////////////////////////////////////////////////////////////////////////
@@ -186,6 +197,13 @@ public abstract class BaseListFragment<I, N> extends BaseStateFragment<I>
     @Override
     public void onStop() {
         focusedPosition = getFocusedPosition();
+        if (sheetLowered != null) {
+            sheetLowered.dispose();
+            sheetLowered = null;
+        }
+        if (itemsList != null) {
+            itemsList.removeCallbacks(refreshWatchProgress);
+        }
         super.onStop();
     }
 
@@ -193,6 +211,18 @@ public abstract class BaseListFragment<I, N> extends BaseStateFragment<I>
     public void onStart() {
         super.onStart();
         restoreFocus(focusedPosition);
+        // PulsePlay: what was watched shows when coming back, also when the video page (which
+        // lies over this screen) is lowered; again a moment later, once its progress is saved
+        refreshWatchProgress.run();
+        sheetLowered = PlayerSheetEvents.lowered()
+                .observeOn(AndroidSchedulers.mainThread())
+                .subscribe(unit -> {
+                    refreshWatchProgress.run();
+                    if (itemsList != null) {
+                        itemsList.removeCallbacks(refreshWatchProgress);
+                        itemsList.postDelayed(refreshWatchProgress, 1200);
+                    }
+                }, error -> { });
     }
 
     /*//////////////////////////////////////////////////////////////////////////

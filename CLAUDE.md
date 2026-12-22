@@ -2532,6 +2532,15 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   de la película: "Tarzan - En Mi Corazón Estarás [Audio Latino]", WaltDisneyLAT, 1:41) se acepta solo con ±1 s de
   diferencia, título de más de una palabra y nunca de otro canal "- Topic" (sería otro artista); las del artista van siempre antes. Con red real (búsqueda) esa es la única con la misma duración; el reproductor no se pudo
   probar (IP del entorno bloqueada por YouTube). Sin probar en el móvil.
+- 2026-12-22 (230): Con 19704ed "En Mi Corazón Estarás" sigue sin sonar. Buscado con red real: en YouTube Music no hay
+  otra edición de esa grabación (dúo "Phil Collins y Merche Macaria", BSO de Tarzán) y la única subida con la misma
+  duración es la de Disney Latinoamérica, probablemente bloqueada en España (desde el entorno no se puede comprobar:
+  "no eres un bot"). `AlternateVersion` apunta ahora en el "Registro de la ventana flotante" lo que hace ("alternate
+  …": duración, candidatos, cuál se rechazó y por qué) para el siguiente informe. Barra de visto en la pestaña del
+  canal: las filas solo leían el progreso al dibujarse y la página del vídeo va encima (el canal no se entera de que
+  vuelve a verse). `InfoListAdapter.refreshStates` vuelve a leer el progreso de las filas visibles; lo llama
+  `BaseListFragment` en `onStart` y al bajar/cerrar la página del vídeo (`PlayerSheetEvents.lowered`, otra vez a los
+  1,2 s cuando ya se guardó el avance). Vale para canal, búsqueda, listas de YouTube y relacionados. Sin probar en el móvil.
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy

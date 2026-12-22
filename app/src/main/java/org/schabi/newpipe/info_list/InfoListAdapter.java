@@ -325,6 +325,26 @@ public class InfoListAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         }
     }
 
+    /**
+     * PulsePlay: reads again how far each visible video was watched (after watching one and
+     * coming back, the rows still showed what they read when they were first drawn).
+     *
+     * @param list the list showing this adapter
+     */
+    public void refreshStates(@NonNull final RecyclerView list) {
+        for (int i = 0; i < list.getChildCount(); i++) {
+            final RecyclerView.ViewHolder holder = list.getChildViewHolder(list.getChildAt(i));
+            if (!(holder instanceof InfoItemHolder)) {
+                continue;
+            }
+            final int position = holder.getBindingAdapterPosition();
+            final int index = hasHeader() ? position - 1 : position;
+            if (index >= 0 && index < infoItemList.size()) {
+                ((InfoItemHolder) holder).updateState(infoItemList.get(index), recordManager);
+            }
+        }
+    }
+
     @Override
     public void onBindViewHolder(@NonNull final RecyclerView.ViewHolder holder,
                                  final int position) {
