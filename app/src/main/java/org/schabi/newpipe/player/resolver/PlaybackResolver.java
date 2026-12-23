@@ -589,6 +589,7 @@ public interface PlaybackResolver extends Resolver<StreamInfo, MediaSource> {
      * usual addresses beyond ~1 MB (see {@code YoutubeHlsFallback}).
      *
      * @param dataSource the player's data sources
+     * @param language    the audio language to keep from a master playlist, or null
      * @param playlistUrl the master or the audio-only playlist
      * @param metadata    the tag of the item
      * @return the source
