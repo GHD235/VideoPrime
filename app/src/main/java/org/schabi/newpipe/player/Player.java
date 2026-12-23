@@ -865,6 +865,11 @@ public final class Player implements PlaybackListener, Listener {
     }
 
     public void reloadPlayQueueManager() {
+        // PulsePlay: every reload stops the sound a moment; say who asked for it (shared from
+        // Settings → Video and audio → "Registro de la ventana flotante")
+        final StackTraceElement[] stack = new Throwable().getStackTrace();
+        PipLog.log("reload from " + (stack.length > 1 ? stack[1].getMethodName() : "?")
+                + (stack.length > 2 ? " < " + stack[2].getMethodName() : ""));
         if (playQueueManager != null) {
             playQueueManager.dispose();
         }

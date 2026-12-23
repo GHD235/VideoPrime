@@ -2564,6 +2564,11 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   quita de la lista maestra las pistas de audio de otros idiomas (por grupo, solo si el grupo tiene ese idioma). No se
   pudo ver una lista maestra real (IP del entorno bloqueada por YouTube): se supone `LANGUAGE` en cada `EXT-X-MEDIA`.
   Sin probar en el móvil.
+- 2026-12-23 (233): "Se han parado dos veces las canciones a mitad y han vuelto a sonar; solo debe recalcular si hace
+  falta". La app solo recarga sola para salvar la canción: 403 de YouTube (#13824, direcciones nuevas o HLS de la 228),
+  fallo del descodificador, parón de 30 s sin avanzar, red caída o copia guardada sin red; sin eso, la canción se saltaría o
+  daría error. Para saber cuál fue, `Player.reloadPlayQueueManager` apunta en el "Registro de la ventana flotante"
+  "reload from <método> < <quién lo llamó>". Pedido al usuario el registro justo después de la próxima vez.
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy
