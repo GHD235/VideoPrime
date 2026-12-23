@@ -77,7 +77,7 @@ public class VideoPlaybackResolver implements PlaybackResolver {
         if (YoutubeHlsFallback.shouldUse(info)) {
             streamSourceType = SourceType.VIDEO_WITH_AUDIO_OR_AUDIO_ONLY;
             return PlaybackResolver.buildYoutubeHlsSource(dataSource, info.getHlsUrl(),
-                    StreamInfoTag.of(info));
+                    YoutubeHlsFallback.wantedLanguage(context, info), StreamInfoTag.of(info));
         }
 
         final List<MediaSource> mediaSources = new ArrayList<>();

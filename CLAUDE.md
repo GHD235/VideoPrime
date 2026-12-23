@@ -2555,6 +2555,15 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   (historial y cola iguales) y audio `content://`; `PlaybackResolver` lo trata como archivo local. Si YouTube deja
   sonar la canción, se usa YouTube. Para el usuario: comprar la canción sin DRM (Amazon Music, iTunes Store, 7digital).
   Sin probar en el móvil.
+- 2026-12-23 (232): "Todos los vídeos salen en otro idioma" (canal de Tito Kolde). Causa: el camino HLS de la entrada 228
+  (tras un 403 de YouTube, 3 h para todo YouTube) no elegía idioma: la lista maestra de YouTube trae todos los doblajes
+  automáticos y ExoPlayer (vídeo) o `audioPlaylistOf` (segundo plano, la marcada DEFAULT, que es la del idioma de la
+  petición y no la original) cogían uno doblado. Ahora `YoutubeHlsFallback.wantedLanguage` = idioma de la pista que
+  pondría el camino normal (`ListHelper.getAudioFormatIndex`: la original salvo que se prefiera otra; null si el vídeo
+  tiene un solo idioma); segundo plano: la lista de audio 234 en ese idioma; vídeo: un `HlsPlaylistParserFactory` propio
+  quita de la lista maestra las pistas de audio de otros idiomas (por grupo, solo si el grupo tiene ese idioma). No se
+  pudo ver una lista maestra real (IP del entorno bloqueada por YouTube): se supone `LANGUAGE` en cada `EXT-X-MEDIA`.
+  Sin probar en el móvil.
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy

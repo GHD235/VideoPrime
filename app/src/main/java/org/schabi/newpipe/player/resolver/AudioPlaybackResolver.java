@@ -76,9 +76,10 @@ public class AudioPlaybackResolver implements PlaybackResolver {
         // PulsePlay: YouTube refuses its usual addresses after ~1 MB in this session -> its HLS
         // audio playlist (the same AAC audio, in pieces of a few seconds)
         if (audioTrack == null && YoutubeHlsFallback.shouldUse(info)) {
-            final String playlist = YoutubeHlsFallback.audioPlaylistOf(info.getHlsUrl());
+            final String language = YoutubeHlsFallback.wantedLanguage(context, info);
+            final String playlist = YoutubeHlsFallback.audioPlaylistOf(info.getHlsUrl(), language);
             if (playlist != null) {
-                return PlaybackResolver.buildYoutubeHlsSource(dataSource, playlist,
+                return PlaybackResolver.buildYoutubeHlsSource(dataSource, playlist, null,
                         StreamInfoTag.of(info));
             }
         }

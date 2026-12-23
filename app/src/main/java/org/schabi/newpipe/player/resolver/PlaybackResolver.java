@@ -46,6 +46,7 @@ import org.schabi.newpipe.util.DeviceUtils;
 import org.schabi.newpipe.util.StreamTypeUtil;
 import org.schabi.newpipe.videoprime.RefusedFormats;
 import org.schabi.newpipe.videoprime.TwitchLowLatency;
+import org.schabi.newpipe.videoprime.YoutubeHlsFallback;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -594,8 +595,14 @@ public interface PlaybackResolver extends Resolver<StreamInfo, MediaSource> {
      */
     static MediaSource buildYoutubeHlsSource(final PlayerDataSource dataSource,
                                              final String playlistUrl,
+                                             @Nullable final String language,
                                              final MediaItemTag metadata) {
-        return dataSource.getYoutubeHlsMediaSourceFactory()
+        final HlsMediaSource.Factory factory = dataSource.getYoutubeHlsMediaSourceFactory();
+        if (language != null) {
+            // only the audio in the language the usual path would play (not a dubbed one)
+            factory.setPlaylistParserFactory(YoutubeHlsFallback.parserFactory(language));
+        }
+        return factory
                 .setAllowChunklessPreparation(true)
                 .createMediaSource(new MediaItem.Builder()
                         .setTag(metadata)
