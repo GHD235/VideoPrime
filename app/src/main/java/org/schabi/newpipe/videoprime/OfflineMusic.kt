@@ -196,8 +196,14 @@ object OfflineMusic {
 
     /** @return the saved copy of a song whose file is still there, or null */
     @JvmStatic
-    fun find(context: Context, serviceId: Int, url: String): OfflineItem? = load(context).items.firstOrNull { it.serviceId == serviceId && it.url == url }
-        ?.takeIf { File(dir(context), it.file).exists() }
+    fun find(context: Context, serviceId: Int, url: String): OfflineItem? {
+        val items = load(context).items.filter {
+            it.serviceId == serviceId && File(dir(context), it.file).exists()
+        }
+        // the same video under another address (music.youtube.com, youtu.be, m.youtube.com)
+        val id = videoIdOf(url)
+        return items.firstOrNull { it.url == url } ?: items.firstOrNull { videoIdOf(it.url) == id }
+    }
 
     /** @return whether the phone has a connection to the internet */
     @JvmStatic
@@ -453,7 +459,9 @@ object OfflineMusic {
         workManager.enqueueUniqueWork(WORK_NAME, policy, request)
     }
 
-    private fun videoIdOf(url: String): String = Regex("[?&]v=([\\w-]{11})").find(url)?.groupValues?.get(1) ?: url
+    private val VIDEO_ID = Regex("(?:[?&]v=|youtu\\.be/|/shorts/)([\\w-]{11})")
+
+    private fun videoIdOf(url: String): String = VIDEO_ID.find(url)?.groupValues?.get(1) ?: url
 
     // region JSON
 
