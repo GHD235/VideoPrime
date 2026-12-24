@@ -1572,7 +1572,10 @@ public final class Player implements PlaybackListener, Listener {
                             .flatMap(MediaItemTag::getMaybeAudioTrack).orElse(null);
             currentMetadata = tag;
 
-            if (!currentMetadata.getErrors().isEmpty()) {
+            if (!currentMetadata.getErrors().isEmpty()
+                    && !onlyNetworkFailures(currentMetadata.getErrors())) {
+                // PulsePlay: no report when the phone just had no network (DNS, no coverage):
+                // the player waits for it and goes on by itself (waitForNetwork)
                 // new errors might have been added even if previousInfo == tag.getMaybeStreamInfo()
                 final ErrorInfo errorInfo = new ErrorInfo(
                         currentMetadata.getErrors(),
@@ -2056,6 +2059,24 @@ public final class Player implements PlaybackListener, Listener {
             }
         }
         return false;
+    }
+
+    private static boolean onlyNetworkFailures(@NonNull final List<Exception> errors) {
+        for (final Exception error : errors) {
+            boolean network = false;
+            for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+                if (cause instanceof java.net.UnknownHostException
+                        || cause instanceof java.net.SocketException
+                        || cause instanceof java.net.SocketTimeoutException) {
+                    network = true;
+                    break;
+                }
+            }
+            if (!network) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private boolean waitForNetwork(@NonNull final PlaybackException error) {

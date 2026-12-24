@@ -2574,6 +2574,10 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   guarda un momento después (en la tele, más tarde). Ahora las listas (`BaseListFragment`: canal, búsqueda, listas,
   relacionados) y el Inicio observan la tabla `stream_state` (`InvalidationTracker`) y releen en cuanto se guarda,
   solo durante 20 s tras bajar/cerrar la página (no con el guardado de cada 30 s mientras suena). Sin probar en la tele.
+- 2026-12-24 (235): Informe del móvil: "Loading failed" con `UnknownHostException` de youtubei.googleapis.com al leer
+  una canción (el móvil se quedó sin red/DNS un momento). El reproductor ya esperaba a la red y seguía solo
+  (`waitForNetwork`, entrada 117), pero `Player.onEvents` sacaba igualmente la notificación de error. Ahora no se avisa
+  si todos los errores son de red (`onlyNetworkFailures`: UnknownHost/Socket/timeout en la causa).
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy
