@@ -2569,6 +2569,11 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   fallo del descodificador, parón de 30 s sin avanzar, red caída o copia guardada sin red; sin eso, la canción se saltaría o
   daría error. Para saber cuál fue, `Player.reloadPlayQueueManager` apunta en el "Registro de la ventana flotante"
   "reload from <método> < <quién lo llamó>". Pedido al usuario el registro justo después de la próxima vez.
+- 2026-12-24 (234): Tele: al acabar un vídeo y darle atrás, la barra de visto no salía hasta salir y volver a entrar. La
+  entrada 230 releía lo visto al cerrar la página y otra vez a los 1,2 s, pero al cerrar el reproductor el avance se
+  guarda un momento después (en la tele, más tarde). Ahora las listas (`BaseListFragment`: canal, búsqueda, listas,
+  relacionados) y el Inicio observan la tabla `stream_state` (`InvalidationTracker`) y releen en cuanto se guarda,
+  solo durante 20 s tras bajar/cerrar la página (no con el guardado de cada 30 s mientras suena). Sin probar en la tele.
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy

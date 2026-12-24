@@ -28,6 +28,7 @@ import org.schabi.newpipe.R
 import org.schabi.newpipe.database.feed.model.FeedEntity
 import org.schabi.newpipe.database.feed.model.FeedGroupEntity
 import org.schabi.newpipe.database.stream.StreamWithState
+import org.schabi.newpipe.database.stream.model.StreamStateEntity
 import org.schabi.newpipe.database.subscription.SubscriptionEntity
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.services.twitch.TwitchLiveChannels
@@ -73,6 +74,10 @@ class HomeFragment : Fragment() {
     /** The one build of the cards in progress (off the main thread). */
     private var showJob: Disposable? = null
     private var lastProgressLoad = 0L
+
+    /** When the video page last went down: its progress is saved a moment later. */
+    @Volatile
+    private var loweredAt = 0L
 
     /** The TV's first update is waiting its few seconds (see onViewCreated). */
     private var tvRefreshPending = false
@@ -165,9 +170,18 @@ class HomeFragment : Fragment() {
         // background): this screen only read them again when it was opened anew, so a new video
         // did not show until going to another screen and back. It now follows the feed itself.
         val feedChanges = PublishProcessor.create<Unit>()
-        val observer = object : InvalidationTracker.Observer(FeedEntity.FEED_TABLE) {
+        val observer = object : InvalidationTracker.Observer(
+            FeedEntity.FEED_TABLE,
+            StreamStateEntity.STREAM_STATE_TABLE
+        ) {
             override fun onInvalidated(tables: Set<String>) {
-                feedChanges.onNext(Unit)
+                // the watched bar of what was just closed (on a TV saved more than a second
+                // later); not the progress saved every 30 s while a video plays on top
+                if (FeedEntity.FEED_TABLE in tables ||
+                    SystemClock.elapsedRealtime() - loweredAt < PROGRESS_WATCH_MILLIS
+                ) {
+                    feedChanges.onNext(Unit)
+                }
             }
         }
         val tracker = NewPipeDatabase.getInstance(requireContext()).invalidationTracker
@@ -189,7 +203,10 @@ class HomeFragment : Fragment() {
         disposables.add(
             PlayerSheetEvents.lowered()
                 .observeOn(AndroidSchedulers.mainThread())
-                .subscribe { if (isResumed) catchUp() }
+                .subscribe {
+                    loweredAt = SystemClock.elapsedRealtime()
+                    if (isResumed) catchUp()
+                }
         )
         if (lastSmartRefresh == 0L) {
             // only the subscriptions that are outdated are fetched again, through their RSS
@@ -411,6 +428,7 @@ class HomeFragment : Fragment() {
         private var cached: Built? = null
         private var cachedAt = 0L
         private const val LIVE_CACHE_MILLIS = 5 * 60 * 1000L
+        private const val PROGRESS_WATCH_MILLIS = 20_000L
 
         /**
          * When the feed was last checked from here (0 = not in this run of the app): checked

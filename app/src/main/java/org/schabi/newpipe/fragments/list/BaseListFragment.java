@@ -7,6 +7,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.res.Resources;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.util.Log;
 import android.view.Menu;
 import android.view.MenuInflater;
@@ -18,8 +19,11 @@ import androidx.appcompat.app.ActionBar;
 import androidx.preference.PreferenceManager;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
+import androidx.room.InvalidationTracker;
 
+import org.schabi.newpipe.NewPipeDatabase;
 import org.schabi.newpipe.R;
+import org.schabi.newpipe.database.stream.model.StreamStateEntity;
 import org.schabi.newpipe.error.ErrorUtil;
 import org.schabi.newpipe.extractor.InfoItem;
 import org.schabi.newpipe.extractor.stream.StreamInfoItem;
@@ -37,6 +41,7 @@ import org.schabi.newpipe.views.SuperScrollLayoutManager;
 
 import java.util.List;
 import java.util.Queue;
+import java.util.Set;
 import java.util.function.Supplier;
 
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
@@ -55,6 +60,8 @@ public abstract class BaseListFragment<I, N> extends BaseStateFragment<I>
     // Views
     //////////////////////////////////////////////////////////////////////////*/
 
+    private static final long PROGRESS_WATCH_MILLIS = 20_000;
+
     protected InfoListAdapter infoListAdapter;
     protected RecyclerView itemsList;
     @Nullable
@@ -65,6 +72,10 @@ public abstract class BaseListFragment<I, N> extends BaseStateFragment<I>
         }
     };
     private int focusedPosition = -1;
+    /** PulsePlay: when the video page last went down (see {@link #watchProgressSaves}). */
+    private volatile long loweredAt;
+    @Nullable
+    private InvalidationTracker.Observer progressObserver;
 
     /*//////////////////////////////////////////////////////////////////////////
     // LifeCycle
@@ -201,6 +212,11 @@ public abstract class BaseListFragment<I, N> extends BaseStateFragment<I>
             sheetLowered.dispose();
             sheetLowered = null;
         }
+        if (progressObserver != null) {
+            NewPipeDatabase.getInstance(requireContext()).getInvalidationTracker()
+                    .removeObserver(progressObserver);
+            progressObserver = null;
+        }
         if (itemsList != null) {
             itemsList.removeCallbacks(refreshWatchProgress);
         }
@@ -217,12 +233,39 @@ public abstract class BaseListFragment<I, N> extends BaseStateFragment<I>
         sheetLowered = PlayerSheetEvents.lowered()
                 .observeOn(AndroidSchedulers.mainThread())
                 .subscribe(unit -> {
+                    loweredAt = SystemClock.elapsedRealtime();
                     refreshWatchProgress.run();
                     if (itemsList != null) {
                         itemsList.removeCallbacks(refreshWatchProgress);
                         itemsList.postDelayed(refreshWatchProgress, 1200);
                     }
                 }, error -> { });
+        watchProgressSaves();
+    }
+
+    /**
+     * PulsePlay: the progress of a video that was just closed is saved a moment later (on a TV
+     * often more than a second): the visible rows read it again as soon as it is written, for
+     * a while after the video page went down.
+     */
+    private void watchProgressSaves() {
+        progressObserver = new InvalidationTracker.Observer(
+                StreamStateEntity.STREAM_STATE_TABLE) {
+            @Override
+            public void onInvalidated(@NonNull final Set<String> tables) {
+                final RecyclerView list = itemsList;
+                if (list == null
+                        || SystemClock.elapsedRealtime() - loweredAt > PROGRESS_WATCH_MILLIS) {
+                    return;
+                }
+                list.post(() -> {
+                    list.removeCallbacks(refreshWatchProgress);
+                    list.postDelayed(refreshWatchProgress, 300);
+                });
+            }
+        };
+        NewPipeDatabase.getInstance(requireContext()).getInvalidationTracker()
+                .addObserver(progressObserver);
     }
 
     /*//////////////////////////////////////////////////////////////////////////
