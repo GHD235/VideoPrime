@@ -2582,6 +2582,10 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   music.youtube.com y la copia estaba guardada con la de www → `OfflineMusic.find` (comparaba la dirección exacta) no la
   encontraba y se pedía a YouTube sin red (UnknownHost). Ahora busca primero la dirección exacta y luego el mismo id de
   vídeo (`videoIdOf`: v=, youtu.be/, /shorts/). Vale también para la copia en segundo plano con red (entrada 228).
+- 2026-12-26 (237): Vigilancia del 26-12 fallida (foto del usuario): falsa alarma. Desde la IP de GitHub los vídeos
+  recientes daban UNPLAYABLE "This content isn't available." (dQw4w9WgXcQ sí); desde el entorno los 6 cargan (0,7-3,2 s);
+  búsqueda, YT Music, canal, lista y Twitch bien. Extractor: `VideoPrimeSmokeTest.isIpBlock` cuenta también ese mensaje
+  como bloqueo de IP (si todo está bloqueado se omite).
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy
