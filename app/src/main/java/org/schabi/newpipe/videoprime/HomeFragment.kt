@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.fragment.app.Fragment
 import androidx.room.InvalidationTracker
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers
+import io.reactivex.rxjava3.core.Observable
 import io.reactivex.rxjava3.core.Single
 import io.reactivex.rxjava3.disposables.CompositeDisposable
 import io.reactivex.rxjava3.disposables.Disposable
@@ -205,9 +206,20 @@ class HomeFragment : Fragment() {
                 .observeOn(AndroidSchedulers.mainThread())
                 .subscribe {
                     loweredAt = SystemClock.elapsedRealtime()
+                    if (isTv) InstantPush.addWaitingOnTv(requireContext())
                     if (isResumed) catchUp()
                 }
         )
+        if (isTv) {
+            // PulsePlay: a TV left on this screen has no pulling down and no checks in the
+            // background: it looks again by itself now and then, never with a video open
+            disposables.add(
+                Observable.interval(TV_RECHECK_MINUTES, TimeUnit.MINUTES, AndroidSchedulers.mainThread())
+                    .subscribe {
+                        if (isResumed && PlayerService.getCurrentPlayer() == null) catchUp()
+                    }
+            )
+        }
         if (lastSmartRefresh == 0L) {
             // only the subscriptions that are outdated are fetched again, through their RSS
             // feed first (the full load only for those with something new). PulsePlay: on a TV a
@@ -245,6 +257,10 @@ class HomeFragment : Fragment() {
      * Home is up to date without pulling down.
      */
     private fun catchUp() {
+        // pushed while something played and closed from another screen or the mini player
+        if (isTv && PlayerService.getCurrentPlayer() == null) {
+            InstantPush.addWaitingOnTv(requireContext())
+        }
         // (a full update asked by pulling down may still be running: it is left alone)
         if (!pulled && SystemClock.elapsedRealtime() - lastSmartRefresh > CATCH_UP_MILLIS) {
             refreshFeed(smart = true)
@@ -453,6 +469,7 @@ class HomeFragment : Fragment() {
         // PulsePlay: a TV redraws its grid of covers slowly: fewer reloads while updating
         private const val TV_PROGRESS_RELOAD_MILLIS = 6_000L
         private const val TV_FIRST_REFRESH_DELAY_MILLIS = 6_000L
+        private const val TV_RECHECK_MINUTES = 10L
     }
 }
 

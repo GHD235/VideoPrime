@@ -17,6 +17,7 @@ import io.reactivex.rxjava3.schedulers.Schedulers
 import java.net.HttpURLConnection
 import java.net.URL
 import java.time.OffsetDateTime
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import org.json.JSONArray
@@ -35,6 +36,7 @@ import org.schabi.newpipe.extractor.stream.StreamType
 import org.schabi.newpipe.local.feed.FeedDatabaseManager
 import org.schabi.newpipe.local.feed.notifications.NotificationHelper
 import org.schabi.newpipe.local.feed.service.FeedUpdateInfo
+import org.schabi.newpipe.player.PlayerService
 import org.schabi.newpipe.util.DeviceUtils
 import org.schabi.newpipe.util.ExtractorHelper
 import org.schabi.newpipe.videoprime.sync.SyncManager
@@ -172,11 +174,18 @@ object InstantPush {
         if (!isConfigured() || !initialized) return
         val prefs = PreferenceManager.getDefaultSharedPreferences(context)
         val messaging = FirebaseMessaging.getInstance()
-        if (!isEnabled(context) || !NotificationHelper.areNewStreamsNotificationsEnabled(context) ||
-            DeviceUtils.isTv(context)
-        ) {
-            // PulsePlay: on a TV notifications are hardly seen, and each channel's push woke the
-            // app up to read the video in the middle of whatever was playing. The channels' instant notifications are off, but the new versions of the
+        if (DeviceUtils.isTv(context)) {
+            // PulsePlay: a TV tells nothing (notifications are hardly seen there), but the pushes
+            // put the new videos in Inicio at once: YouTube's RSS can be 15 minutes late. The
+            // server already watches these channels for the phone: nothing is sent to it
+            messaging.isAutoInitEnabled = true
+            val topics = listOf(UPDATES_TOPIC) + watchedChannels(context).first.map { "yt_$it" }
+            followOnly(prefs, messaging, topics.take(MAX_TOPICS).toSet())
+            prefs.edit { remove(PREF_REGISTERED_HASH) }
+            return
+        }
+        if (!isEnabled(context) || !NotificationHelper.areNewStreamsNotificationsEnabled(context)) {
+            // PulsePlay: the channels' instant notifications are off, but the new versions of the
             // app still arrive at once (every device: phone, tablet, TV); nothing is sent to our
             // server, only the app's own topic is followed
             messaging.isAutoInitEnabled = true
@@ -292,8 +301,11 @@ object InstantPush {
             UpdateChecker.onPush(context, data["c"].orEmpty(), data["u"].orEmpty())
             return
         }
-        // a channel's push still on its way after the TV left the topics
-        if (!isEnabled(context) || DeviceUtils.isTv(context)) return
+        if (DeviceUtils.isTv(context)) {
+            if (data["t"] == "yt") onTvVideo(context, data)
+            return
+        }
+        if (!isEnabled(context)) return
         if (!NotificationHelper.areNewStreamsNotificationsEnabled(context)) {
             // the app's notifications for new videos and lives are turned off in its settings
             pushResult(context, data["n"] ?: data["l"] ?: data["c"].orEmpty(), RESULT_OFF)
@@ -317,6 +329,73 @@ object InstantPush {
                     .onFailure { Log.w(TAG, "Could not check Twitch live channels", it) }
             }
         }
+    }
+
+    /** New videos pushed to a TV while it was playing something, by video id. */
+    private val tvWaiting = ConcurrentHashMap<String, Map<String, String>>()
+
+    /**
+     * PulsePlay: a TV only puts the video in Inicio, without a notification. While something
+     * plays, the network and the processor are the video's: it waits for [addWaitingOnTv].
+     */
+    private fun onTvVideo(context: Context, data: Map<String, String>) {
+        val video = data["v"]?.takeIf { YOUTUBE_VIDEO.matches(it) } ?: return
+        if (PlayerService.getCurrentPlayer() != null) {
+            tvWaiting[video] = data
+        } else {
+            addOnTv(context, data)
+        }
+    }
+
+    /** The video page went down or closed: what was pushed meanwhile goes to Inicio. */
+    @JvmStatic
+    fun addWaitingOnTv(context: Context) {
+        if (tvWaiting.isEmpty()) return
+        val app = context.applicationContext
+        Schedulers.io().scheduleDirect {
+            for (video in tvWaiting.keys.toList()) {
+                val data = tvWaiting.remove(video) ?: continue
+                runCatching { addOnTv(app, data) }
+                    .onFailure { Log.w(TAG, "Could not add a pushed video", it) }
+            }
+        }
+    }
+
+    private fun addOnTv(context: Context, data: Map<String, String>) {
+        val channel = data["c"]?.takeIf { YOUTUBE_CHANNEL.matches(it) } ?: return
+        val video = data["v"]?.takeIf { YOUTUBE_VIDEO.matches(it) } ?: return
+        val subscription = bellSubscriptions(context).firstOrNull { youtubeChannelOf(it) == channel } ?: return
+        val item = pushedItem(subscription, video, data)
+        // an old video was edited (see onYouTubeVideo)
+        val published = item.uploadDate?.offsetDateTime()
+        if (published != null &&
+            published.isBefore(OffsetDateTime.now().minusHours(OLD_VIDEO_HOURS)) &&
+            NewPipeDatabase.getInstance(context).streamDAO().exists(item.serviceId, item.url)
+        ) {
+            return
+        }
+        saveToFeed(context, subscription.uid, item)
+    }
+
+    private fun pushedItem(
+        subscription: SubscriptionEntity,
+        video: String,
+        data: Map<String, String>
+    ): StreamInfoItem {
+        val item = StreamInfoItem(
+            ServiceList.YouTube.serviceId,
+            "https://www.youtube.com/watch?v=$video",
+            data["n"].orEmpty(),
+            StreamType.VIDEO_STREAM
+        )
+        item.uploaderName = subscription.name ?: data["a"].orEmpty()
+        item.uploaderUrl = subscription.url
+        item.thumbnails = listOf(
+            Image("https://i.ytimg.com/vi/$video/hq720.jpg", 720, 1280, Image.ResolutionLevel.HIGH)
+        )
+        runCatching { OffsetDateTime.parse(data["p"]) }.getOrNull()
+            ?.let { item.uploadDate = DateWrapper(it) }
+        return item
     }
 
     private fun onYouTubeVideo(context: Context, data: Map<String, String>) {
@@ -348,13 +427,7 @@ object InstantPush {
         }
         markTold(context, url)
 
-        val item = StreamInfoItem(serviceId, url, data["n"].orEmpty(), StreamType.VIDEO_STREAM)
-        item.uploaderName = subscription.name ?: data["a"].orEmpty()
-        item.uploaderUrl = channelUrl
-        item.thumbnails = listOf(
-            Image("https://i.ytimg.com/vi/$video/hq720.jpg", 720, 1280, Image.ResolutionLevel.HIGH)
-        )
-        published?.let { item.uploadDate = DateWrapper(it) }
+        val item = pushedItem(subscription, video, data)
         val info = FeedUpdateInfo(
             uid = subscription.uid,
             notificationMode = NotificationMode.ENABLED,

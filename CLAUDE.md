@@ -2586,6 +2586,13 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   recientes daban UNPLAYABLE "This content isn't available." (dQw4w9WgXcQ sí); desde el entorno los 6 cargan (0,7-3,2 s);
   búsqueda, YT Music, canal, lista y Twitch bien. Extractor: `VideoPrimeSmokeTest.isIpBlock` cuenta también ese mensaje
   como bloqueo de IP (si todo está bloqueado se omite).
+- 2027-01-01 (238): "Han subido un vídeo de IlloJuan hace 1 minuto y no sale en la tele". Desde la entrada 213 la tele no
+  seguía los temas de los canales: dependía del RSS de YouTube (hasta ~15 min de retraso) y, quieta en el Inicio, no volvía
+  a mirar. Ahora la tele sigue los temas `yt_<canal>` de los canales con campana (no registra nada en el servidor: ya los
+  vigila por el móvil; da igual el ajuste "Avisos instantáneos") y el push solo mete el vídeo en el Inicio, sin
+  notificación (`InstantPush.onTvVideo/addOnTv`); con un reproductor abierto espera en memoria hasta bajar/cerrar la página
+  (`addWaitingOnTv`), para no estorbar al vídeo. Respaldo: con el Inicio delante y sin vídeo, `catchUp` cada 10 min
+  (`TV_RECHECK_MINUTES`). Sigue el ~1 min que tarda YouTube en avisar. Sin probar en la tele.
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy
