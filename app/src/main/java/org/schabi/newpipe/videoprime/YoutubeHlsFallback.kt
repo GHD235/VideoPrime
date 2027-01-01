@@ -4,6 +4,8 @@ import android.content.Context
 import android.net.Uri
 import android.os.SystemClock
 import android.util.Log
+import androidx.core.content.edit
+import androidx.preference.PreferenceManager
 import com.google.android.exoplayer2.source.hls.playlist.DefaultHlsPlaylistParserFactory
 import com.google.android.exoplayer2.source.hls.playlist.HlsMediaPlaylist
 import com.google.android.exoplayer2.source.hls.playlist.HlsMultivariantPlaylist
@@ -12,8 +14,10 @@ import com.google.android.exoplayer2.source.hls.playlist.HlsPlaylistParserFactor
 import com.google.android.exoplayer2.upstream.ParsingLoadable
 import java.io.ByteArrayInputStream
 import java.io.InputStream
+import java.util.Collections
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
+import org.schabi.newpipe.App
 import org.schabi.newpipe.DownloaderImpl
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.stream.StreamInfo
@@ -31,19 +35,30 @@ import org.schabi.newpipe.util.StreamTypeUtil
  * same AAC audio (itag 234 is made from 140) and video up to 2160p.
  *
  * After such a refusal the stream is played again through HLS from the same second, and for a
- * while every YouTube video is played that way (the enforcement is per session/network).
+ * few days every YouTube video is played that way from its start, also after opening the app
+ * again (each change in the middle of a video is a stop the user sees: once is enough).
  */
 object YoutubeHlsFallback {
     private const val TAG = "PulsePlayHls"
 
     /** How long YouTube videos keep going through HLS after a refusal. */
-    private const val STICKY_MILLIS = 3 * 60 * 60 * 1000L
+    private const val STICKY_MILLIS = 3 * 24 * 60 * 60 * 1000L
+
+    /** This many different videos refused through HLS too: it is no help now, back to normal. */
+    private const val MAX_FAILED = 3
+    private const val PREF_CAPPED_AT = "pulseplay_youtube_hls_since"
 
     /** How long a stream whose HLS was refused too is not tried through HLS again. */
     private const val FAILED_MILLIS = 30 * 60 * 1000L
 
-    @Volatile
-    private var cappedAt = 0L
+    private val prefs by lazy { PreferenceManager.getDefaultSharedPreferences(App.instance) }
+
+    /** When YouTube last refused its usual addresses (clock time, kept between runs; 0 = not). */
+    private var cappedAt: Long
+        get() = prefs.getLong(PREF_CAPPED_AT, 0L)
+        set(value) = prefs.edit { putLong(PREF_CAPPED_AT, value) }
+
+    private val failedSinceCapped = Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())
 
     private val videoIdPattern = Regex("""(?:[?&]v=|youtu\.be/|/shorts/|/live/)([\w-]{11})""")
 
@@ -82,13 +97,20 @@ object YoutubeHlsFallback {
             }
             failed[keyOf(url)] = now
             failed[keyOf(playingUrl)] = now
+            failedSinceCapped.add(keyOf(url))
+            if (failedSinceCapped.size >= MAX_FAILED) {
+                failedSinceCapped.clear()
+                cappedAt = 0L
+            }
+            PipLog.log("youtube HLS refused too")
             Log.w(TAG, "HLS refused too: back to the usual addresses for this stream")
             return false
         }
         if (failedRecently(url) || failedRecently(playingUrl)) {
             return false
         }
-        cappedAt = SystemClock.elapsedRealtime()
+        cappedAt = System.currentTimeMillis()
+        failedSinceCapped.clear()
         Log.w(TAG, "YouTube refused a stream address: playing YouTube through HLS for a while")
         PipLog.log("youtube 403 -> HLS")
         return true
@@ -214,8 +236,10 @@ object YoutubeHlsFallback {
 
     private fun attribute(line: String, name: String): String? = Regex("""[:,]$name="([^"]*)"""").find(line)?.groupValues?.get(1)
 
-    private fun recentlyCapped(): Boolean = cappedAt != 0L &&
-        SystemClock.elapsedRealtime() - cappedAt < STICKY_MILLIS
+    // (a clock set back gives a negative age: not recent)
+    private fun recentlyCapped(): Boolean = cappedAt.let {
+        it != 0L && System.currentTimeMillis() - it in 0 until STICKY_MILLIS
+    }
 
     /** The video id (the queue and the info may write the address differently). */
     private fun keyOf(url: String): String = videoIdPattern.find(url)?.groupValues?.get(1) ?: url

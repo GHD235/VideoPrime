@@ -992,9 +992,13 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
         binding.playbackSeekBar.getThumb()
                 .setColorFilter(new PorterDuffColorFilter(Color.RED, PorterDuff.Mode.SRC_IN));
 
-        binding.loadingPanel.setBackgroundColor(Color.BLACK);
+        // PulsePlay: loading again by itself what was on screen: the last picture stays
+        final boolean keepPicture = player.isReloadingSamePlace();
+        binding.loadingPanel.setBackgroundColor(keepPicture ? Color.TRANSPARENT : Color.BLACK);
         animate(binding.loadingPanel, true, 0);
-        animate(binding.surfaceForeground, true, 100);
+        if (!keepPicture) {
+            animate(binding.surfaceForeground, true, 100);
+        }
 
         updatePlayPauseButton(PlayButtonAction.PLAY, false);
         animatePlayButtons(false, 100);

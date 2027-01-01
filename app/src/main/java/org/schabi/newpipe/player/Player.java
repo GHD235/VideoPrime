@@ -82,7 +82,10 @@ import com.google.android.exoplayer2.PlaybackParameters;
 import com.google.android.exoplayer2.Player.PositionInfo;
 import com.google.android.exoplayer2.Timeline;
 import com.google.android.exoplayer2.Tracks;
+import com.google.android.exoplayer2.analytics.AnalyticsListener;
 import com.google.android.exoplayer2.ext.mediasession.MediaSessionConnector;
+import com.google.android.exoplayer2.source.LoadEventInfo;
+import com.google.android.exoplayer2.source.MediaLoadData;
 import com.google.android.exoplayer2.source.MediaSource;
 import com.google.android.exoplayer2.text.CueGroup;
 import com.google.android.exoplayer2.trackselection.DefaultTrackSelector;
@@ -151,6 +154,7 @@ import org.schabi.newpipe.videoprime.CoverArt;
 import org.schabi.newpipe.videoprime.OfflineMusic;
 import org.schabi.newpipe.videoprime.YoutubeHlsFallback;
 
+import java.io.IOException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -721,6 +725,7 @@ public final class Player implements PlaybackListener, Listener {
         cancelNetworkWait(); // a wait for the old queue must not reload the new one
         cancelStallWatch();
         releaseFastSpeed();
+        samePlaceUrl = null;
         destroyPlayer();
         initPlayer(playOnReady);
         final boolean playbackSkipSilence = getPrefs().getBoolean(getContext().getString(
@@ -751,6 +756,7 @@ public final class Player implements PlaybackListener, Listener {
                 .build();
         simpleExoPlayer.addListener(this);
         simpleExoPlayer.addAnalyticsListener(smoothQuality);
+        simpleExoPlayer.addAnalyticsListener(refusalWatch);
         smoothQuality.reset();
         simpleExoPlayer.setPlayWhenReady(playOnReady);
         simpleExoPlayer.setSeekParameters(PlayerHelper.getSeekParameters(context));
@@ -1386,6 +1392,7 @@ public final class Player implements PlaybackListener, Listener {
             startProgressLoop();
         }
         cancelNetworkWait(); // playing again: a later drop starts its own wait
+        samePlaceUrl = null;
         cancelStallWatch();
 
         UIs.call(PlayerUi::onPlaying);
@@ -1673,6 +1680,7 @@ public final class Player implements PlaybackListener, Listener {
     @Override
     public void onRenderedFirstFrame() {
         PipLog.log("onRenderedFirstFrame");
+        samePlaceUrl = null;
         UIs.call(PlayerUi::onRenderedFirstFrame);
     }
 
@@ -2013,18 +2021,103 @@ public final class Player implements PlaybackListener, Listener {
         return true;
     }
 
+    /*
+     * PulsePlay: YouTube refuses (403) a part that is still ahead: what is already in the buffer
+     * plays on, and only when it runs out does the player stop with the error. The new addresses
+     * are asked for at the first refusal, in those seconds, instead of after the stop, so the
+     * change takes a moment and not the several seconds of reading the video again.
+     */
+    private static final long FRESH_AHEAD_MILLIS = 5 * 60 * 1000;
+    @Nullable
+    private String askedAheadUrl;
+    private long askedAheadAt;
+    @Nullable
+    private String freshAheadUrl;
+    /** Counts the reloads: an answer that arrives after one was already used by it. */
+    private int reloadsDone;
+    private final AnalyticsListener refusalWatch = new AnalyticsListener() {
+        @Override
+        public void onLoadError(@NonNull final EventTime eventTime,
+                                @NonNull final LoadEventInfo loadEventInfo,
+                                @NonNull final MediaLoadData mediaLoadData,
+                                @NonNull final IOException error,
+                                final boolean wasCanceled) {
+            if (error instanceof HttpDataSource.InvalidResponseCodeException
+                    && ((HttpDataSource.InvalidResponseCodeException) error).responseCode == 403
+                    && eventTime.windowIndex == eventTime.currentWindowIndex) {
+                askFreshAddressesAhead();
+            }
+        }
+    };
+
+    private void askFreshAddressesAhead() {
+        final PlayQueueItem item = playQueue == null ? null : playQueue.getItem();
+        final long now = SystemClock.elapsedRealtime();
+        if (item == null || item.getServiceId() != YouTube.getServiceId() || isLive()
+                || (item.getUrl().equals(askedAheadUrl)
+                && now - askedAheadAt < FRESH_AHEAD_MILLIS)) {
+            return;
+        }
+        final String url = item.getUrl();
+        askedAheadUrl = url;
+        askedAheadAt = now;
+        freshAheadUrl = null;
+        final int reloadsBefore = reloadsDone;
+        PipLog.log("youtube 403 ahead: asking for new addresses");
+        YoutubeParsingHelper.clearVisitorDataCache();
+        databaseUpdateDisposable.add(
+                ExtractorHelper.getStreamInfo(item.getServiceId(), url, true)
+                        .subscribeOn(Schedulers.io())
+                        .observeOn(AndroidSchedulers.mainThread())
+                        .subscribe(info -> {
+                                    if (reloadsDone == reloadsBefore) {
+                                        freshAheadUrl = url;
+                                    }
+                                },
+                                error -> Log.w(TAG, "No new addresses in advance", error)));
+    }
+
+    /**
+     * PulsePlay: the stream being loaded again by itself at the same second: its last picture
+     * stays on screen meanwhile instead of going black.
+     */
+    @Nullable
+    private String samePlaceUrl;
+
+    private void reloadAtSamePlace() {
+        final PlayQueueItem item = playQueue == null ? null : playQueue.getItem();
+        samePlaceUrl = item == null ? null : item.getUrl();
+        // what was asked for in advance is used by this reload: refused again, it is asked anew
+        reloadsDone++;
+        freshAheadUrl = null;
+        reloadPlayQueueManager();
+    }
+
+    /**
+     * PulsePlay: whether the player is only loading again what was already on screen.
+     *
+     * @return whether the last picture should stay
+     */
+    public boolean isReloadingSamePlace() {
+        final PlayQueueItem item = playQueue == null ? null : playQueue.getItem();
+        return samePlaceUrl != null && item != null && samePlaceUrl.equals(item.getUrl());
+    }
+
     /** PulsePlay: the stream (and the next two) asked again, playing on from the same second. */
     private void reloadWithFreshInfo() {
+        // already asked for while the buffer played on (see askFreshAddressesAhead): used once
+        final String ahead = SystemClock.elapsedRealtime() - askedAheadAt < FRESH_AHEAD_MILLIS
+                ? freshAheadUrl : null;
         // the next songs too: the one that failed may be the next one, prepared in advance
         for (int i = playQueue.getIndex(); i <= playQueue.getIndex() + 2; i++) {
             final PlayQueueItem queued = playQueue.getItem(i);
-            if (queued != null) {
+            if (queued != null && !queued.getUrl().equals(ahead)) {
                 InfoCache.getInstance().removeInfo(queued.getServiceId(), queued.getUrl(),
                         InfoCache.Type.STREAM);
             }
         }
         setRecovery();
-        reloadPlayQueueManager();
+        reloadAtSamePlace();
         onBuffering();
     }
 
@@ -2111,7 +2204,7 @@ public final class Player implements PlaybackListener, Listener {
             networkRetryHandler.postDelayed(networkRetry, NETWORK_POLL_MILLIS);
             return;
         }
-        reloadPlayQueueManager();
+        reloadAtSamePlace();
     }
 
     /*
@@ -2165,7 +2258,7 @@ public final class Player implements PlaybackListener, Listener {
             lastStallReload = now;
             Log.w(TAG, "Stream stuck while loading: loading it again");
             setRecovery();
-            reloadPlayQueueManager();
+            reloadAtSamePlace();
             onBuffering(); // shows it is loading and starts a new watch
             return;
         }

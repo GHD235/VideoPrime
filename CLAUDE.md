@@ -2593,6 +2593,15 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   notificación (`InstantPush.onTvVideo/addOnTv`); con un reproductor abierto espera en memoria hasta bajar/cerrar la página
   (`addWaitingOnTv`), para no estorbar al vídeo. Respaldo: con el Inicio delante y sin vídeo, `catchUp` cada 10 min
   (`TV_RECHECK_MINUTES`). Sigue el ~1 min que tarda YouTube en avisar. Sin probar en la tele.
+- 2027-01-01 (239): "A veces viendo un vídeo o escuchando una canción se para o se pone en negro y recalcula". Sin registro
+  del usuario; lo más probable es el 403 de YouTube a mitad (#13824, entradas 227/228): el paso a HLS solo se recordaba
+  3 h y en memoria, así que cada vez que se abría la app el primer vídeo volvía a pararse. Ahora: (1)
+  `YoutubeHlsFallback` lo recuerda 3 días y entre arranques (pref `pulseplay_youtube_hls_since`): los vídeos empiezan ya por
+  HLS; si 3 vídeos distintos dan 403 también por HLS, vuelve a lo normal. Contrapartida: por HLS no hay menú de calidad.
+  (2) `Player.refusalWatch` (`onLoadError`): las direcciones nuevas se piden al PRIMER 403, mientras suena lo que queda en
+  el búfer, no tras pararse (`reloadWithFreshInfo` las usa una vez). (3) Una recarga automática en el mismo segundo deja
+  la última imagen con el círculo en vez de negro (`reloadAtSamePlace`/`isReloadingSamePlace`, `VideoPlayerUi.onBlocked`).
+  Apuntes nuevos en el registro: "youtube 403 ahead", "youtube HLS refused too". Sin probar en aparatos.
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy
