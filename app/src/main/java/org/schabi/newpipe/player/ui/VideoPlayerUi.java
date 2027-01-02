@@ -1305,7 +1305,7 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
                 case VIDEO_STREAM:
                 case POST_LIVE_STREAM:
                     // PulsePlay: through YouTube's HLS playlist there is video but no list of
-                    // qualities (the playlist adapts on its own)
+                    // qualities (updateQualityButton offers the playlist's resolutions)
                     final boolean hls = !player.isAudioOnly()
                             && YoutubeHlsFallback.shouldUse(info);
                     if (!hls && (player.getCurrentMetadata() != null
@@ -1330,7 +1330,21 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
 
             buildPlaybackSpeedMenu();
             binding.playbackSpeed.setVisibility(View.VISIBLE);
+            updateQualityButton();
         });
+    }
+
+    /**
+     * PulsePlay: a video that comes as one adaptive playlist (YouTube's HLS, Twitch, lives) has
+     * no list of streams, but its resolutions are known once it loads: the quality button shows
+     * up then. With a list of streams only its text is brought up to date.
+     */
+    public void updateQualityButton() {
+        if (player.videoPlayerSelected() && player.choosesQualityFromTracks()) {
+            binding.qualityTextView.setVisibility(player.getQualityChoices().size() > 1
+                    ? View.VISIBLE : View.GONE);
+        }
+        updateQualityText();
     }
     //endregion
 
@@ -1376,6 +1390,9 @@ public abstract class VideoPlayerUi extends PlayerUi implements SeekBar.OnSeekBa
                         .or(() -> player.getSelectedVideoStream().map(VideoStream::getResolution))
                         .orElse(null);
         if (shown == null) {
+            if (player.choosesQualityFromTracks()) {
+                binding.qualityTextView.setText(R.string.pulseplay_quality_auto);
+            }
             return;
         }
         binding.qualityTextView.setText(fixed != null ? shown

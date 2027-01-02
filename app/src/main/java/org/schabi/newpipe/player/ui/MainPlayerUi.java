@@ -62,7 +62,6 @@ import org.schabi.newpipe.R;
 import org.schabi.newpipe.databinding.PlayerBinding;
 import org.schabi.newpipe.extractor.stream.StreamInfo;
 import org.schabi.newpipe.extractor.stream.StreamSegment;
-import org.schabi.newpipe.extractor.stream.VideoStream;
 import org.schabi.newpipe.fragments.OnScrollBelowItemsListener;
 import org.schabi.newpipe.fragments.detail.VideoDetailFragment;
 import org.schabi.newpipe.info_list.StreamSegmentAdapter;
@@ -1148,11 +1147,8 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
     @Override
     protected void onQualityClicked() {
         // PulsePlay: "Automatic" first and one line per resolution, in a panel over the player
-        final List<VideoStream> streams = Optional.ofNullable(player.getCurrentMetadata())
-                .flatMap(MediaItemTag::getMaybeQuality)
-                .map(MediaItemTag.Quality::getSortedVideoStreams)
-                .orElse(null);
-        if (streams == null || streams.isEmpty()) {
+        final List<QualityPanel.Choice> choices = player.getQualityChoices();
+        if (choices.isEmpty()) {
             super.onQualityClicked();
             return;
         }
@@ -1160,7 +1156,7 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
             qualityPanel = new QualityPanel(binding.getRoot());
         }
         qualityPanelUrl = player.getCurrentStreamInfo().map(StreamInfo::getUrl).orElse(null);
-        qualityPanel.show(streams, player.getPlaybackQuality(),
+        qualityPanel.show(choices, player.getPlaybackQuality(),
                 player.getPlaybackQuality() == null ? player.getPlayingResolution() : null,
                 quality -> {
                     player.setPlaybackQuality(quality);

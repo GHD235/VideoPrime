@@ -2602,6 +2602,15 @@ El usuario pidió (2026-10-21) que estas herramientas se usen siempre de aquí e
   el búfer, no tras pararse (`reloadWithFreshInfo` las usa una vez). (3) Una recarga automática en el mismo segundo deja
   la última imagen con el círculo en vez de negro (`reloadAtSamePlace`/`isReloadingSamePlace`, `VideoPlayerUi.onBlocked`).
   Apuntes nuevos en el registro: "youtube 403 ahead", "youtube HLS refused too". Sin probar en aparatos.
+- 2027-01-02 (240): "Hay vídeos que no dan opción de calidad" (uno de Rubius). Por el camino HLS (tras un 403, entradas 228 y
+  239: ahora 3 días) el reproductor no tiene lista de calidades y el botón se ocultaba; los directos (Twitch, YouTube) tampoco
+  lo tenían nunca. Ahora, si no hay lista (`Player.choosesQualityFromTracks`), las resoluciones salen de la propia lista
+  adaptativa (`SmoothQuality.choices`, al cargar las pistas) y el mismo panel (`QualityPanel.Choice`) deja elegir: "Automática"
+  por defecto o una fija, que se aplica como límite del selector de pistas (`applyChoice`/`applyLimits`, único sitio que
+  escribe tamaños y fps) sin recargar el vídeo. Lo elegido vale para los vídeos siguientes (la misma o la más cercana por
+  debajo) y el botón dice la resolución real. Nombres como en YouTube también en cine y vertical (`SmoothQuality.lines`). Con
+  una elegida a mano no se baja por fotogramas perdidos; un fallo del descodificador sí la limita. Sin confirmar que el vídeo
+  de Rubius fuera por HLS (es lo más probable). Sin probar en aparatos.
 - Emulador (sin KVM, lento ~10-15 min de arranque): AVD "vp" (android-30, x86_64) en
   /opt/android-sdk; lanzar `emulator -avd vp -no-window -no-audio -no-boot-anim -accel off
   -gpu swiftshader_indirect -no-snapshot -memory 3072 -cores 4` SIN `-http-proxy` (si el proxy

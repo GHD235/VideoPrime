@@ -42,7 +42,6 @@ import androidx.compose.ui.unit.sp
 import java.util.function.Consumer
 import kotlinx.coroutines.launch
 import org.schabi.newpipe.R
-import org.schabi.newpipe.extractor.stream.VideoStream
 
 /**
  * PulsePlay: the video quality as a panel that slides in from the right edge OVER the player
@@ -52,6 +51,9 @@ import org.schabi.newpipe.extractor.stream.VideoStream
  */
 class QualityPanel(private val root: ViewGroup) {
 
+    /** One line of the panel: "1080p60" and its size for the badge (1080). */
+    class Choice(val label: String, val height: Int)
+
     private var view: ComposeView? = null
     private val blocked = mutableListOf<Pair<ViewGroup, Int>>()
     private var closing: (() -> Unit)? = null
@@ -60,19 +62,19 @@ class QualityPanel(private val root: ViewGroup) {
         get() = view != null
 
     /**
-     * @param streams    the video's streams, best first
+     * @param choices    the resolutions of the video, best first
      * @param fixed      the resolution chosen by hand, or null when automatic
      * @param playingNow what plays now in automatic mode, or null
      * @param onChosen   receives the chosen resolution, or null for automatic
      */
     fun show(
-        streams: List<VideoStream>,
+        choices: List<Choice>,
         fixed: String?,
         playingNow: String?,
         onChosen: Consumer<String?>
     ) {
         remove()
-        val lines = streams.distinctBy { it.getResolution() }
+        val lines = choices.distinctBy { it.label }
         val compose = ComposeView(root.context).apply {
             layoutParams = RelativeLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -116,7 +118,7 @@ class QualityPanel(private val root: ViewGroup) {
 
     @Composable
     private fun Panel(
-        lines: List<VideoStream>,
+        lines: List<Choice>,
         fixed: String?,
         playingNow: String?,
         onClose: () -> Unit,
@@ -181,12 +183,12 @@ class QualityPanel(private val root: ViewGroup) {
                     chosen = fixed == null,
                     focus = if (fixed == null) chosenFocus else null
                 ) { onChosen(null) }
-                lines.forEach { stream ->
-                    val resolution = stream.getResolution()
+                lines.forEach { choice ->
+                    val resolution = choice.label
                     Line(
                         title = resolution,
                         subtitle = null,
-                        badge = badgeOf(stream.height),
+                        badge = badgeOf(choice.height),
                         chosen = fixed == resolution,
                         focus = if (fixed == resolution) chosenFocus else null
                     ) { onChosen(resolution) }

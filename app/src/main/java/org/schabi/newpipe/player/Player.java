@@ -399,7 +399,8 @@ public final class Player implements PlaybackListener, Listener {
         );
         // PulsePlay: the quality button follows what plays in automatic mode
         smoothQuality.setOnChange(() -> UIs.get(VideoPlayerUi.class)
-                .ifPresent(VideoPlayerUi::updateQualityText));
+                .ifPresent(VideoPlayerUi::updateQualityButton));
+        smoothQuality.setWanted(videoResolver::getPlaybackQuality);
     }
 
     private VideoPlaybackResolver.QualityResolver getQualityResolver() {
@@ -3234,7 +3235,38 @@ public final class Player implements PlaybackListener, Listener {
      */
     @Nullable
     public String getPlaybackQuality() {
-        return videoResolver.getPlaybackQuality();
+        return choosesQualityFromTracks() ? smoothQuality.getFixedLabel()
+                : videoResolver.getPlaybackQuality();
+    }
+
+    /**
+     * PulsePlay: whether what plays is one adaptive playlist (YouTube's HLS, Twitch, lives): no
+     * list of streams, its resolutions come from the tracks and are chosen without reloading.
+     *
+     * @return whether the quality is chosen among the playlist's own resolutions
+     */
+    public boolean choosesQualityFromTracks() {
+        return currentMetadata != null && currentMetadata.getMaybeQuality().isEmpty();
+    }
+
+    /**
+     * PulsePlay: the resolutions the user can choose from for what plays.
+     *
+     * @return the resolutions, best first; empty when there is nothing to choose
+     */
+    @NonNull
+    public List<org.schabi.newpipe.videoprime.QualityPanel.Choice> getQualityChoices() {
+        if (choosesQualityFromTracks()) {
+            return smoothQuality.getChoices();
+        }
+        return Optional.ofNullable(currentMetadata)
+                .flatMap(MediaItemTag::getMaybeQuality)
+                .map(MediaItemTag.Quality::getSortedVideoStreams)
+                .orElse(List.of())
+                .stream()
+                .map(stream -> new org.schabi.newpipe.videoprime.QualityPanel.Choice(
+                        stream.getResolution(), stream.getHeight()))
+                .collect(java.util.stream.Collectors.toList());
     }
 
     /**
@@ -3248,6 +3280,11 @@ public final class Player implements PlaybackListener, Listener {
     }
 
     public void setPlaybackQuality(@Nullable final String quality) {
+        if (choosesQualityFromTracks()) {
+            videoResolver.setPlaybackQuality(quality); // also for the videos that follow
+            smoothQuality.applyChoice();
+            return;
+        }
         saveStreamProgressState();
         setRecovery();
         videoResolver.setPlaybackQuality(quality);
